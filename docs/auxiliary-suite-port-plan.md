@@ -15,12 +15,12 @@ Goal: **`pytest -m CRDC_Auxiliary`** should cover the same Hub checks as Katalon
 | # | Katalon test case | Role(s) | PW status | Difficulty | Notes |
 |---|-------------------|---------|-----------|------------|-------|
 | 1 | `AuxiliaryTests/TC04_PaginationVerification` | Dcp | **Done** | — | `tests/AuxiliaryTests/test_TC04_DSPaginationVerification.py` (also `CRDC_Smoke`). |
-| 2 | `AuxiliaryTests/TC02_DeleteNodeFromDataView` | Submitter | To do | Medium | Wave 2. Data View page object is new. |
+| 2 | `AuxiliaryTests/TC02_DeleteNodeFromDataView` | Submitter | **Done** | Medium | Wave 2. Data View methods on `DataSubmissionDetailPage`. |
 | 3 | `AuxiliaryTests/TC03_TableSortingVerification` | Dcp | **Done** | — | `tests/AuxiliaryTests/test_TC03_DSTableSortingVerification.py` (also `CRDC_Smoke`). |
 | 4 | `AuxiliaryTests/TC11_MongoDBQuerySubmissions` | — (DB only) | Out of scope | High | `isRun=false` in Katalon; POC with a hardcoded Stage submission id. See "Out of scope". |
 | 5 | `AuxiliaryTests/TC10_DataSubmissionsListAndFilter` | Submitter | **Done** | — | Also `CRDC_Smoke`. |
 | 6 | `AuxiliaryTests/TC12_SubmissionRequestsListAndFilter` | Submitter | **Done** | — | Also `CRDC_Smoke`. |
-| 7 | `AuxiliaryTests/TC05_DeleteRowsFromDataView` | Submitter | To do | Medium | Wave 2. Shares the Data View page object with TC02. |
+| 7 | `AuxiliaryTests/TC05_DeleteRowsFromDataView` | Submitter | **Done** | Medium | Wave 2. Shares Data View methods on `DataSubmissionDetailPage` with TC02. |
 | 8 | `AuxiliaryTests/TC08_ManageStudiesListAndFilter` | Admin | **Done** | — | Also `CRDC_Smoke`. |
 | 9 | `AuxiliaryTests/CRDCDH-3913/TC01_CRDCDH-3913_ManageStudiesCsvExport` | Admin, Fedlead | Done | Medium | Wave 1. Read-only (no Hub writes); export locators and CSV read/export on `StudiesListPage`, asserts in the test. |
 | 10 | `AuxiliaryTests/TC09_ManageProgramsListAndFilter` | Admin | **Done** | — | Also `CRDC_Smoke`. |
@@ -35,7 +35,7 @@ Goal: **`pytest -m CRDC_Auxiliary`** should cover the same Hub checks as Katalon
 - `test_TC_CRDCDH-4006_ReleaseNotesPage.py`: PW-only (Xray CRDCDH-4006).
 - `test_TC_CRDCDH-4027_SdmIntegration.py` and `test_TC_CRDCDH-4027_SdmCreateAndValidate.py` (one test per file): PW-only (Xray CRDCDH-4027, story CRDCDH-3921, SDM model in the Hub). Done: Model Navigator menu and downloads; Create dialog Data Commons list; create an SDM submission, header and step 1 model line; the Hub rejects an undefined node type. Turned off by flags until the SDM model is more than a skeleton: the template zip contents check and the SDM data validation compare. Data Explorer (`test_TC_CRDCDH-4027_SdmDataExplorer.py`) is written and skipped by `RUN_SDM_DATA_EXPLORER_TEST` until a released SDM study exists on the profile. See `docs/crdcdh-4027-sdm-integration-automation.md`.
 
-**Status:** 7 of 13 runnable cases done (six are the Smoke overlap, plus CRDCDH-3913 TC01). 6 to port.
+**Status:** 9 of 13 runnable cases done (six are the Smoke overlap, plus CRDCDH-3913 TC01, TC02, TC05). 4 to port.
 
 ---
 
@@ -49,12 +49,12 @@ Exit criteria: export UI states (enabled and empty) and CSV contents are checked
 
 ### Wave 2 — Data View deletes (Submitter, own submission)
 
-2. **TC02** Delete node from Data View.
-3. **TC05** Delete rows from Data View.
+2. **TC02** Delete node from Data View. Done.
+3. **TC05** Delete rows from Data View. Done.
 
-Both create their own submission, so they are safe to run repeatedly. One page object serves both.
+Both create their own submission, so they are safe to run repeatedly. Data View methods live on `DataSubmissionDetailPage` (same as Validation Results / Cross Validation).
 
-Exit criteria: `DataSubmissionDetailPage` (or a new `DataViewPage`) can select a node, select rows, delete, and wait for the deletion to finish, and each test asserts the result.
+Exit criteria: `DataSubmissionDetailPage` can select a node, select rows, delete, and wait for the deletion to finish, and each test asserts the result.
 
 ### Wave 3 — Manage Studies / Manage Programs create and edit (Admin, writes Hub data)
 
@@ -98,7 +98,7 @@ Playwright pieces:
 
 Data dependency: QA needs at least one study matching `autoQA` + `AutoTest-Program` + `Active` + `Open` (the same fixture TC08 uses).
 
-### TC02 / TC05 — Delete from Data View (Wave 2)
+### TC02 / TC05 — Delete from Data View (Wave 2, done)
 
 Katalon flows:
 
@@ -114,13 +114,13 @@ Recommendation (PW-only tightening, noted in the test docstring like the other P
 
 Playwright pieces:
 
-- **Reuse:** `DataSubmissionsListPage.create_data_submission`, `prepare_unique_program_tsv`, `DataSubmissionDetailPage.upload_metadata_file`, `BasePage` rows-per-page change, `parse_displayed_rows`.
-- **Locators already converted:** `DataSubmissions/Detail/Tabs/DataView-Tab`, `DataView/Filters/NodeType-Ddn`, `DataView/Filters/DeleteNodeData-Btn`, `DataView/HeaderCheckbox-Chkbx`, `DataView/RowCheckbox-Chkbx`, `DataView/DeletionAlert`, `DeleteDialog/Dialog` and `Confirm-Btn`.
-- **New:** Data View methods, either on `DataSubmissionDetailPage` or a small `DataViewPage` (preferred: the detail page is already large): `open_data_view`, `select_node(node)`, `select_all_rows`, `select_first_rows(n)`, `delete_selected_and_confirm`, `wait_deletion_done(timeout)` (wait for the alert to appear **and** then disappear, or wait on the row count), `node_total()`.
-- **Input:** `InputFiles/CRDC/MetadataData/PBAC/participant.tsv` is already in PW and identical to Katalon's (200 data rows).
-- **Tests:** `tests/AuxiliaryTests/test_TC02_DeleteNodeFromDataView.py`, `tests/AuxiliaryTests/test_TC05_DeleteRowsFromDataView.py`.
+- **Reuse:** `DataSubmissionsListPage.create_data_submission`, `prepare_unique_program_tsv`, `DataSubmissionDetailPage.upload_metadata_file`, `BasePage.change_rows_per_page` and `read_displayed_rows`.
+- **Locators:** existing Data View / DeleteDialog paths, plus `DataView/Filters/NodeType-Option` (`{node}`).
+- **Added to `DataSubmissionDetailPage`:** `open_data_view`, `select_data_view_node`, `select_all_data_view_rows`, `select_first_data_view_rows`, `delete_selected_and_confirm`, `wait_deletion_done` (alert must appear, then disappear), `data_view_total`, `verify_data_view_empty`, `verify_data_view_total`. No separate Data View page.
+- **Input:** `InputFiles/CRDC/MetadataData/PBAC/participant.tsv` (TC05 records the UI total rather than assuming 200 data rows).
+- **Tests:** `tests/AuxiliaryTests/test_TC02_DeleteNodeFromDataView.py`, `tests/AuxiliaryTests/test_TC05_DeleteRowsFromDataView.py`. PW-only: TC02 asserts the program node is empty (or gone from Node Type); TC05 asserts total is `before - 37`.
 
-Reuse later: the CRDCDH-1382 "deleted record" cases (Katalon `CRDCDH-1382-*`) delete from Data View too and can use the same page object.
+Reuse later: the CRDCDH-1382 "deleted record" cases (Katalon `CRDCDH-1382-*`) delete from Data View too and can use the same methods.
 
 ### TC15 / TC16 — Create and edit program (Wave 3)
 
@@ -189,7 +189,7 @@ Data dependency: program `auto_program` must exist on the target environment (Ka
 |------|-------|----------------|
 | Done | TC03, TC04, TC08, TC09, TC10, TC12 (Smoke overlap) | |
 | 1 (Done) | CRDCDH-3913 TC01 | |
-| 2 | TC02, TC05 | |
+| 2 (Done) | TC02, TC05 | |
 | 3 | TC15, TC16, TC13, TC14 | |
 | Out | TC11 (Mongo), TC17 (not in suite) | |
 

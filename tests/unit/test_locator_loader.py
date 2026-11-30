@@ -97,6 +97,18 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     assert locators.get("CRDC/DataSubmissions/Validate-Btn")
     assert locators.get("CRDC/DataSubmissions/Validation/ValidationResults-Tab")
     assert locators.get("CRDC/DataSubmissions/Validation/Table-Row")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert")
+    assert locators.get("CRDC/AILocators/DeleteDialog/Dialog")
+    assert locators.get("CRDC/AILocators/DeleteDialog/Confirm-Btn")
+    node_opt = locators.get(
+        "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option", node="program"
+    )
+    assert "program" in node_opt
 
     # CRDCDH-3948 Submission Request form (TC01)
     assert locators.get("CRDC/AILocators/Global/Header/Desktop/SubmissionRequests-Tab")
