@@ -8,6 +8,7 @@ Cancel-Btn: "//form//button[contains(text(),'Cancel')]"
 Container: "//form[.//input[@name='name']]"
 # Data Concierge dropdown
 DataConcierge-Ddn: '//*[@id="mui-component-select-conciergeID"]'
+DataConcierge-Option: "//li[normalize-space(text())='{concierge}']"
 # Program description (optional)
 Description-TxtBx: "//form//textarea[@name='description']"
 # Error message when program name already exists
@@ -20,3 +21,4 @@ ProgramName-TxtBx: "//form//input[@name='name']"
 Save-Btn: "//form//button[contains(text(),'Save')]"
 # Status dropdown (Active/Inactive)
 Status-Ddn: '//*[@id="mui-component-select-status"]'
+Status-Option: "//li[normalize-space(text())='{status}']"
