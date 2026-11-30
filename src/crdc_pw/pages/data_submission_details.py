@@ -1,4 +1,4 @@
-"""Data Submission detail: upload, validate, Validation Results, error-details dialog.
+"""Data Submission detail: upload, validate, Validation Results, Data View, error-details dialog.
 
 Construct DataSubmissionDetailPage(hub) after opening a submission from the list.
 TSV oracles stay in utils/validation_results.py.
@@ -17,6 +17,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
+from crdc_pw.utils.ui_helpers import wait_for_button_stable
 from crdc_pw.utils.validation_results import (
     CrossValidationRow,
     diff_error_details_dialog_issues,
@@ -139,6 +140,17 @@ CV_TABLE_ROW = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-Dat
 _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
 
+_DV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab"
+_DV_NODE_TYPE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn"
+_DV_NODE_OPTION = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option"
+_DV_DELETE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn"
+_DV_HEADER_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx"
+_DV_ROW_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx"
+_DV_DELETION_ALERT = "CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert"
+_DV_DELETE_DIALOG = "CRDC/AILocators/DeleteDialog/Dialog"
+_DV_DELETE_CONFIRM = "CRDC/AILocators/DeleteDialog/Confirm-Btn"
+_DV_TABLE_ROW = "CRDC/AILocators/GenericTable/TableRow"
+
 
 def _header_index(names: list[str], wanted: str) -> int:
     """Column index by header label, case-insensitive. -1 if missing."""
@@ -150,7 +162,7 @@ def _header_index(names: list[str], wanted: str) -> int:
 
 
 class DataSubmissionDetailPage(BasePage):
-    """Open submission: metadata upload, Validate, Validation Results table."""
+    """Open submission: metadata upload, Validate, Validation Results, Data View."""
 
     VALIDATE_MS = 300_000
 
@@ -957,6 +969,109 @@ class DataSubmissionDetailPage(BasePage):
             raise AssertionError(
                 f"verifyErrorDetailsForSubmittedIdForTC: {len(errors)} mismatch(es). See log above."
             )
+
+    # --- Data View (TC02 / TC05 delete; Katalon deleteNodeFromDataView / deleteRowsFromDataView) ---
+
+    def open_data_view(self) -> None:
+        """Click the Data View tab and wait until the node filter is on screen."""
+        log.info("Data View: open tab")
+        self._loc(_DV_TAB).first.click()
+        self.wait_loading_spinner_gone()
+        self._loc(_DV_NODE_TYPE).first.wait_for(state="visible")
+        self.wait_for_generic_table_settled()
+
+    def select_data_view_node(self, node: str) -> None:
+        """Choose Node Type and wait for that node's table to settle."""
+        log.info("Data View: select node %r", node)
+        rows = self._loc(_DV_TABLE_ROW)
+        before = self._table_fingerprint(rows)
+        self._select_dropdown(self._loc(_DV_NODE_TYPE), self._loc(_DV_NODE_OPTION, node=node))
+        self.wait_loading_spinner_gone()
+        self.wait_for_generic_table_settled(rows, previous=before)
+
+    def select_all_data_view_rows(self) -> None:
+        """Tick the header checkbox (Katalon deleteNodeFromDataView step 3)."""
+        log.info("Data View: select all rows")
+        box = self._loc(_DV_HEADER_CHECK).first
+        box.wait_for(state="visible")
+        box.click()
+
+    def select_first_data_view_rows(self, n: int) -> None:
+        """Tick the first n row checkboxes. Fails if fewer than n are visible."""
+        if n < 1:
+            raise ValueError(f"select_first_data_view_rows: n must be >= 1, got {n}")
+        boxes = self._loc(_DV_ROW_CHECK)
+        visible = boxes.count()
+        if visible < n:
+            raise AssertionError(
+                f"Data View: asked to select {n} rows but only {visible} checkboxes are visible"
+            )
+        log.info("Data View: select first %s of %s visible rows", n, visible)
+        for i in range(n):
+            boxes.nth(i).click()
+
+    def delete_selected_and_confirm(self) -> None:
+        """Click Delete, wait for the shared dialog, confirm (Katalon clickDataViewDeleteAndConfirm)."""
+        log.info("Data View: delete selected and confirm")
+        delete = self._loc(_DV_DELETE)
+        wait_for_button_stable(delete, enabled=True)
+        delete.first.click()
+        self._loc(_DV_DELETE_DIALOG).first.wait_for(state="visible")
+        self._loc(_DV_DELETE_CONFIRM).first.click()
+
+    def wait_deletion_done(self, timeout_s: float = 120) -> None:
+        """Wait for the deletion alert to appear, then disappear, then the table to settle.
+
+        Katalon waitForElementNotVisible also passes if the alert never showed. This requires it
+        to appear first (TC02 120s, TC05 60s).
+        """
+        alert = self._loc(_DV_DELETION_ALERT).first
+        appear_ms = min(30_000.0, timeout_s * 1000)
+        log.info("Data View: waiting for deletion alert (up to %ss)", timeout_s)
+        alert.wait_for(state="visible", timeout=appear_ms)
+        alert.wait_for(state="hidden", timeout=timeout_s * 1000)
+        self.wait_loading_spinner_gone()
+        self.wait_for_generic_table_settled()
+        log.info("Data View: deletion finished")
+
+    def data_view_total(self) -> int:
+        """Total entries from the Data View 'from-to of total' label; 0 if the label is missing."""
+        self.wait_for_generic_table_settled()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
+
+    def verify_data_view_empty(self, node: str) -> None:
+        """After delete-all: 0 visible rows on this node, or the node is gone from Node Type."""
+        selected = (self._loc(_DV_NODE_TYPE).first.inner_text() or "").strip()
+        rows = self.read_visible_row_count()
+        if selected == node:
+            log.info("Data View %s after delete-all: %s visible rows", node, rows)
+            if rows != 0:
+                raise AssertionError(f"Data View {node}: {rows} rows still shown after delete-all")
+            return
+        if not self._data_view_has_node_option(node):
+            log.info("Data View %s after delete-all: node gone from Node Type options", node)
+            return
+        self.select_data_view_node(node)
+        rows = self.read_visible_row_count()
+        log.info("Data View %s after delete-all (reselected): %s visible rows", node, rows)
+        if rows != 0:
+            raise AssertionError(f"Data View {node}: {rows} rows still shown after delete-all")
+
+    def verify_data_view_total(self, expected: int) -> None:
+        """Pagination total equals expected (TC05: before minus deleted count)."""
+        actual = self.data_view_total()
+        log.info("Data View total | expected=%s actual=%s | %s", expected, actual, "Pass" if actual == expected else "Fail")
+        if actual != expected:
+            raise AssertionError(f"Data View total {actual}, expected {expected}")
+
+    def _data_view_has_node_option(self, node: str) -> bool:
+        """True when Node Type lists this node. Opens and closes the dropdown."""
+        self._loc(_DV_NODE_TYPE).first.click()
+        option = self._loc(_DV_NODE_OPTION, node=node)
+        exists = option.count() > 0
+        self.page.keyboard.press("Escape")
+        return exists
 
     def _select_li(self, dropdown: Locator, text: str) -> None:
         dropdown.first.wait_for(state="visible")

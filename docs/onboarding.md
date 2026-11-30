@@ -37,7 +37,7 @@ The framework can:
 | Area | Marker(s) | Ported |
 |---|---|---|
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
-| Auxiliary | `CRDC_Auxiliary` | 7 of 13 runnable Katalon cases (lists and filters, sorting, pagination), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
+| Auxiliary | `CRDC_Auxiliary` | 9 of 13 runnable Katalon cases (lists and filters, sorting, pagination), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
 | PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAllPermissions |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
