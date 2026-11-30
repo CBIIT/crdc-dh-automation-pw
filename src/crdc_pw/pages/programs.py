@@ -128,6 +128,9 @@ class ProgramsListPage(BasePage):
         if len(cells_list) == 1:
             return 0
         for i, cells in enumerate(cells_list):
+            if cells and cells[0] == name:
+                return i
+        for i, cells in enumerate(cells_list):
             if _row_matches_name(cells, name):
                 return i
         raise AssertionError(f"no Manage Programs row for {name!r}")
