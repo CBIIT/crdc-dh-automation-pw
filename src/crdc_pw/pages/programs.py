@@ -4,6 +4,8 @@ Tests construct this from hub (ProgramsListPage(hub)), then:
   open()            — header user menu → Manage Programs
   apply_filters()   — type program name and/or study name
   read_table_rows() — current table as lists of cell text
+  click_add()       — Add Program (form is ProgramFormPage)
+  edit_row(name)    — filter, then Edit on the matching row (form is ProgramFormPage)
 
 YAML paths stay on this page. Tests use programs.container / programs.add_program.
 """
@@ -93,4 +95,46 @@ class ProgramsListPage(BasePage):
     def read_table_rows(self) -> list[list[str]]:
         """Each visible data row as a list of td text (header order). Empty list if none."""
         self.wait_for_table_settled()
-        return self._read_table_rows(self._loc(_TABLE_ROW))
+        return self._read_table_rows_full_text(self._loc(_TABLE_ROW))
+
+    def click_add(self) -> None:
+        """Open the Add Program form. Caller then uses ProgramFormPage."""
+        log.info("Manage Programs: Add Program")
+        self.add_program.first.click()
+
+    def edit_row(self, name: str) -> None:
+        """Filter by program name, then click Edit on the matching row (Katalon editExistingProgram).
+
+        One filtered row is taken as the match. Otherwise exact/contains in any cell, then the
+        truncated first-cell prefix (len >= 10 and the search name contains that prefix).
+        """
+        search = (name or "").strip()
+        if not search:
+            raise AssertionError("edit_row: program name is empty")
+        log.info("Manage Programs: Edit row %r", search)
+        current = (self._loc(_PROGRAM_NAME).first.input_value() or "").strip()
+        if current == search:
+            self.wait_for_table_settled()
+        else:
+            self.apply_filters(program_name=search)
+        idx = self._index_of_named_row(search)
+        row = self._loc(_TABLE_ROW).nth(idx)
+        row.locator("xpath=.//button[contains(normalize-space(.), 'Edit')]").first.click()
+
+    def _index_of_named_row(self, name: str) -> int:
+        rows = self._loc(_TABLE_ROW)
+        rows.first.wait_for(state="visible")
+        cells_list = self._read_table_rows_full_text(rows)
+        if len(cells_list) == 1:
+            return 0
+        for i, cells in enumerate(cells_list):
+            if _row_matches_name(cells, name):
+                return i
+        raise AssertionError(f"no Manage Programs row for {name!r}")
+
+
+def _row_matches_name(cells: list[str], name: str) -> bool:
+    if any(name in (cell or "") for cell in cells):
+        return True
+    first = (cells[0] if cells else "") or ""
+    return len(first) >= 10 and first in name

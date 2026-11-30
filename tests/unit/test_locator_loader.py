@@ -64,11 +64,35 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     )
     assert "status-option-Active" in status
 
-    # TC09 Manage Programs list + filters
+    # TC09 Manage Programs list + filters; TC15/TC16 Add/Edit Program form
     assert locators.get("CRDC/AILocators/Programs/List/Container")
     assert locators.get("CRDC/AILocators/Programs/List/AddProgram-Btn")
     assert locators.get("CRDC/AILocators/Programs/List/Filters/ProgramName-TxtBx")
     assert locators.get("CRDC/AILocators/Programs/List/Filters/StudyName-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Container")
+    assert locators.get("CRDC/AILocators/Programs/Detail/ProgramName-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Abbreviation-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Save-Btn")
+    assert locators.get("CRDC/AILocators/Programs/Detail/ProgramAddedSuccess-Msg")
+    assert locators.get("CRDC/AILocators/Programs/Detail/DuplicateNameError-Msg")
+    status_opt = locators.get("CRDC/AILocators/Programs/Detail/Status-Option", status="Active")
+    assert "Active" in status_opt
+    concierge_opt = locators.get(
+        "CRDC/AILocators/Programs/Detail/DataConcierge-Option", concierge="Auto Concierge"
+    )
+    assert "Auto Concierge" in concierge_opt
+
+    # TC13/TC14 Add/Edit Study form
+    assert locators.get("CRDC/AILocators/Studies/Detail/Container")
+    assert locators.get("CRDC/AILocators/Studies/Detail/Form")
+    assert locators.get("CRDC/AILocators/Studies/Detail/StudyName-TxtBx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/GPAName-TxtBx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/OpenAccess-Chkbx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/Save-Btn")
+    program_form_opt = locators.get(
+        "CRDC/AILocators/Studies/Detail/Program-Option", program="auto_program"
+    )
+    assert "auto_program" in program_form_opt
 
     # CRDCDH-4006 Release Notes (footer link + page body)
     assert locators.get("CRDC/AILocators/Global/Footer/DesktopFooter")

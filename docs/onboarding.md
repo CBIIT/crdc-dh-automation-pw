@@ -37,13 +37,13 @@ The framework can:
 | Area | Marker(s) | Ported |
 |---|---|---|
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
-| Auxiliary | `CRDC_Auxiliary` | 9 of 13 runnable Katalon cases (lists and filters, sorting, pagination), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
+| Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Katalon TC11 Mongo is linked with `isRun=false` and stays out of scope |
 | PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAllPermissions |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
-Not here yet: notification emails, GraphQL/API cases, the Mongo case, PBAC manage-scope (TC16-TC17), the rest of the Auxiliary backlog, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
+Not here yet: notification emails, GraphQL/API cases, the Mongo case, PBAC manage-scope (TC16-TC17), and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
 
 ### End goal (after the port)
 
@@ -62,12 +62,11 @@ Replace the Katalon Hub suites with this repo so QA and CI run Playwright instea
 
 Where the remaining work stands:
 
-1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC15, the Smoke suite, TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
-2. **Next:** the Auxiliary backlog ([auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md)): Manage Studies CSV export, Data View deletes, then Manage Studies / Programs create and edit
-3. **Then:** the rest of Data Submissions and Submission Requests
-4. **Non-browser oracles:** Mongo, GraphQL, Gmail (`utils/` already holds Excel, TSV, GitHub-raw and CLI helpers)
-5. **Notifications and remaining admin**
-6. **CI on every PR and on a schedule;** Katalon retired suite by suite
+1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC15, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
+2. **Next:** the rest of Data Submissions and Submission Requests
+3. **Non-browser oracles:** Mongo, GraphQL, Gmail (`utils/` already holds Excel, TSV, GitHub-raw and CLI helpers)
+4. **Notifications and remaining admin**
+5. **CI on every PR and on a schedule;** Katalon retired suite by suite
 
 If you are joining during the port, expect new tests to show up as pytest files that still mention the Katalon case name in a comment.
 
@@ -213,7 +212,7 @@ crdc-dh-automation-pw/
 | Object Repository `CRDC/Login/...` | `locators/CRDC/**/*.yaml` + `LocatorLoader` |
 | `Profiles/CRDC_QA.glbl` / `GlobalVariable` | `config/qa.yaml` |
 | Test Suite `CRDC_Smoke.ts` | `pytest -m CRDC_Smoke` (all 20 linked cases ported) |
-| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` — port backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
+| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` (13 of 13 runnable Katalon cases; TC15/TC16 and TC13/TC14 are combined create-then-edit; TC11 Mongo out of scope) |
 | Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
 | `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` | `tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Test Suite `CRDC_DataValidation.ts` | `pytest -m CRDC_DataValidation` |

@@ -4,6 +4,8 @@ Tests construct this from hub (StudiesListPage(hub)), then:
   open()            — header user menu → Manage Studies
   apply_filters()   — type/select any of study name, program, dbGaP, status, access
   read_table_rows() — current table as lists of cell text
+  click_add()       — Add Study (form is StudyFormPage)
+  edit_row(name)    — filter, then Edit on the matching row (form is StudyFormPage)
   reset_filters(), table_total(), export_csv(), read_export_csv(), verify_export_csv() — CSV export (CRDCDH-3913)
   assert_export_tooltip() — hover Export and check the enabled or empty-list tooltip
 
@@ -154,10 +156,45 @@ class StudiesListPage(BasePage):
         """Wait until the table spinner is gone. Used after open when no filter ran."""
         self.wait_for_generic_table_settled()
 
+    def click_add(self) -> None:
+        """Open the Add Study form. Caller then uses StudyFormPage."""
+        log.info("Manage Studies: Add Study")
+        self.add_study.first.click()
+
+    def edit_row(self, name: str) -> None:
+        """Filter by study name, then click Edit on the matching row (Katalon editExistingStudy).
+
+        One filtered row is taken as the match. Otherwise exact/contains in any cell, then the
+        truncated first-cell prefix (len >= 10 and the search name contains that prefix).
+        """
+        search = (name or "").strip()
+        if not search:
+            raise AssertionError("edit_row: study name is empty")
+        log.info("Manage Studies: Edit row %r", search)
+        current = (self._loc(_STUDY_NAME).first.input_value() or "").strip()
+        if current == search:
+            self.wait_for_table_settled()
+        else:
+            self.apply_filters(study_name=search)
+        idx = self._index_of_named_row(search)
+        row = self._loc(_TABLE_ROW).nth(idx)
+        row.locator("xpath=.//button[contains(normalize-space(.), 'Edit')]").first.click()
+
+    def _index_of_named_row(self, name: str) -> int:
+        rows = self._loc(_TABLE_ROW)
+        rows.first.wait_for(state="visible")
+        cells_list = self._read_table_rows_full_text(rows)
+        if len(cells_list) == 1:
+            return 0
+        for i, cells in enumerate(cells_list):
+            if _row_matches_name(cells, name):
+                return i
+        raise AssertionError(f"no Manage Studies row for {name!r}")
+
     def read_table_rows(self) -> list[list[str]]:
         """Each visible data row as a list of td text (header order). Empty list if none."""
         self.wait_for_table_settled()
-        return self._read_table_rows(self._loc(_TABLE_ROW))
+        return self._read_table_rows_full_text(self._loc(_TABLE_ROW))
 
     # --- reset, total and CSV export (CRDCDH-3913) ---
 
@@ -260,3 +297,10 @@ class StudiesListPage(BasePage):
         )
         if problems:
             raise AssertionError(f"Manage Studies export {path.name}: " + "; ".join(problems))
+
+
+def _row_matches_name(cells: list[str], name: str) -> bool:
+    if any(name in (cell or "") for cell in cells):
+        return True
+    first = (cells[0] if cells else "") or ""
+    return len(first) >= 10 and first in name

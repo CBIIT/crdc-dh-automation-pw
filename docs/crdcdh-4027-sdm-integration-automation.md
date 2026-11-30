@@ -480,7 +480,7 @@ pytest tests/unit -m unit
 ```
 
 Run three times on QA and once on QA2 before treating it as stable. Likely flake points: the Model Navigator menu opening, the PDF download, the validation wait.
-Add a row under "Already `CRDC_Auxiliary` in Playwright but not in the Katalon suite" in `docs/auxiliary-suite-port-plan.md`.
+SDM tests live under `tests/AuxiliaryTests/` with marker `CRDC_Auxiliary` (not linked in Katalon `CRDC_Auxiliary.ts`).
 
 ## 6. Open questions for the story owner
 
@@ -500,4 +500,4 @@ Add a row under "Already `CRDC_Auxiliary` in Playwright but not in the Katalon s
 - Pages read the UI; tests (and `utils/model_content.py`) hold expected values.
 - `utils/model_content.py` has unit tests in `tests/unit/`.
 - `SDM` mapping sheet and `CRDCDH-4027` metadata folder are committed. No credentials, `auth/**` or `config/qa.yaml` committed.
-- Row added to `docs/auxiliary-suite-port-plan.md`. Xray CRDCDH-4027 marked automated once the tests are stable.
+- SDM tests live under `tests/AuxiliaryTests/`. Xray CRDCDH-4027 marked automated once the tests are stable.
