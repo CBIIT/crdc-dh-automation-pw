@@ -5,7 +5,7 @@ Tests construct this from hub (StudiesListPage(hub)), then:
   apply_filters()   — type/select any of study name, program, dbGaP, status, access
   read_table_rows() — current table as lists of cell text
   reset_filters(), table_total(), export_csv(), read_export_csv(), verify_export_csv() — CSV export (CRDCDH-3913)
-  STUDIES_EXPORT_* — expected tooltips, CSV headers and file name pattern (tests import these)
+  assert_export_tooltip() — hover Export and check the enabled or empty-list tooltip
 
 YAML paths stay on this page. Tests use studies.container / studies.add_study.
 """
@@ -22,12 +22,13 @@ from playwright.sync_api import Locator
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
 from crdc_pw.pages.header import HeaderPage
+from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page
 
 log = logging.getLogger("crdc_pw.studies")
 
-STUDIES_EXPORT_TOOLTIP_ENABLED = "Export the current list of Studies to CSV."
-STUDIES_EXPORT_TOOLTIP_EMPTY = "No results to export. No studies match your filters."
-STUDIES_EXPORT_CSV_HEADERS = [
+_EXPORT_TOOLTIP_ENABLED = "Export the current list of Studies to CSV."
+_EXPORT_TOOLTIP_EMPTY = "No results to export. No studies match your filters."
+_EXPORT_CSV_HEADERS = [
     "Name",
     "Acronym",
     "dbGaPID",
@@ -39,7 +40,7 @@ STUDIES_EXPORT_CSV_HEADERS = [
     "Status",
     "Created Date",
 ]
-STUDIES_EXPORT_CSV_NAME_PATTERN = re.compile(
+_EXPORT_CSV_NAME_PATTERN = re.compile(
     r"^crdc-manage-studies-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.csv$"
 )
 
@@ -169,6 +170,14 @@ class StudiesListPage(BasePage):
         """Tooltip trigger wrapper. Hover this, not the button: a disabled button gets no hover."""
         return self._loc(_EXPORT_TOOLTIP)
 
+    def assert_export_tooltip(self, *, empty: bool) -> None:
+        """Hover the Export wrapper and check its tooltip.
+
+        empty=False: the list has rows. empty=True: no study matches the filters.
+        """
+        expected = _EXPORT_TOOLTIP_EMPTY if empty else _EXPORT_TOOLTIP_ENABLED
+        verify_tooltip_on_hover_page(self, self.export_tooltip, expected)
+
     def reset_filters(self) -> None:
         """Back to the list defaults: blank name and dbGaP, Program All, Status Active, Access All.
 
@@ -220,7 +229,7 @@ class StudiesListPage(BasePage):
         data row (case-insensitive).
         """
         problems: list[str] = []
-        if not STUDIES_EXPORT_CSV_NAME_PATTERN.match(path.name):
+        if not _EXPORT_CSV_NAME_PATTERN.match(path.name):
             problems.append(f"file name {path.name!r} does not match crdc-manage-studies-YYYY-MM-DD-HH-mm-ss.csv")
         rows = self.read_export_csv(path)
         if not rows:
@@ -228,8 +237,8 @@ class StudiesListPage(BasePage):
         headers, data = rows[0], rows[1:]
         if "Action" in headers:
             problems.append("CSV must not export the Action column")
-        if headers != STUDIES_EXPORT_CSV_HEADERS:
-            problems.append(f"headers {headers} != expected {STUDIES_EXPORT_CSV_HEADERS}")
+        if headers != _EXPORT_CSV_HEADERS:
+            problems.append(f"headers {headers} != expected {_EXPORT_CSV_HEADERS}")
         if len(data) != ui_total:
             problems.append(f"CSV has {len(data)} data rows, UI total is {ui_total}")
         if row_contains:

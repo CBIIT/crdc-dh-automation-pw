@@ -92,7 +92,7 @@ Playwright pieces:
 
 - **Reuse:** `StudiesListPage.open`, `apply_filters`, `switch_user`, `verify_tooltip_on_hover_page`, `wait_for_button_stable`, `BasePage.change_rows_per_page` and `read_displayed_rows`.
 - **Locators added:** `Studies/List/ExportStudies-Btn` and `ExportStudies-Tooltip`.
-- **Added to `StudiesListPage`** (`src/crdc_pw/pages/studies.py`): `export_button`, `export_tooltip`, `reset_filters`, `table_total`, `export_csv() -> Path` (download event, saved under `test-results/downloads`), `read_export_csv(path)` (stdlib `csv`), `verify_export_csv(path, ui_total=, row_contains=)`, and the expected text constants `STUDIES_EXPORT_*` (tooltips, CSV headers, file name pattern).
+- **Added to `StudiesListPage`** (`src/crdc_pw/pages/studies.py`): `export_button`, `export_tooltip`, `reset_filters`, `table_total`, `export_csv() -> Path` (download event, saved under `test-results/downloads`), `read_export_csv(path)` (stdlib `csv`), `verify_export_csv(path, ui_total=, row_contains=)` and `assert_export_tooltip(empty=)`. The expected tooltips, CSV headers and file name pattern are private to the page.
 - **No separate utils module:** the file name, header, row count and token checks are one `verify_export_csv` on the page. The test passes the UI total and the `autoQA` token.
 - **Test:** `tests/AuxiliaryTests/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py`, `hub` = Admin, then `switch_user(hub, "Fedlead")`. All mismatches are collected before failing.
 

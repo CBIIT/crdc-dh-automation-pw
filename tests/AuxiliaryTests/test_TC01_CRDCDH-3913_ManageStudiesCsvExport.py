@@ -12,7 +12,7 @@ Flow:
   7. Fedlead exports the default list: file name, headers, data rows equal the UI total
 
 Needs a study matching autoQA / AutoTest-Program / Active / Open on the profile (same as TC08).
-Expected tooltips, CSV headers and file name pattern live on StudiesListPage (STUDIES_EXPORT_*).
+Expected tooltips, CSV headers and file name pattern live on StudiesListPage.
 """
 
 from __future__ import annotations
@@ -25,12 +25,8 @@ from playwright.sync_api import expect
 
 from crdc_pw.auth import switch_user
 from crdc_pw.hub import Hub
-from crdc_pw.pages.studies import (
-    STUDIES_EXPORT_TOOLTIP_EMPTY,
-    STUDIES_EXPORT_TOOLTIP_ENABLED,
-    StudiesListPage,
-)
-from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page, wait_for_button_stable
+from crdc_pw.pages.studies import StudiesListPage
+from crdc_pw.utils.ui_helpers import wait_for_button_stable
 
 log = logging.getLogger("crdc_pw.tc_crdcdh_3913")
 
@@ -50,14 +46,14 @@ def test_TC01_CRDCDH_3913_ManageStudiesCsvExport(hub: Hub) -> None:
     expect(studies.export_button.first).to_be_visible()
     wait_for_button_stable(studies.export_button, enabled=True)
     expect(studies.export_button.first).to_be_enabled()
-    verify_tooltip_on_hover_page(studies, studies.export_tooltip, STUDIES_EXPORT_TOOLTIP_ENABLED)
+    studies.assert_export_tooltip(empty=False)
 
     # 2. No-match filter: total 0, export disabled, empty-state tooltip
     studies.apply_filters(study_name=f"CRDCDH3913-no-match-{int(time.time() * 1000)}")
     assert studies.table_total() == 0, "no-match filter should leave 0 entries"
     wait_for_button_stable(studies.export_button, enabled=False)
     expect(studies.export_button.first).to_be_disabled()
-    verify_tooltip_on_hover_page(studies, studies.export_tooltip, STUDIES_EXPORT_TOOLTIP_EMPTY)
+    studies.assert_export_tooltip(empty=True)
 
     # 3. Reset, then the QA fixture filters
     studies.reset_filters()
@@ -84,7 +80,7 @@ def test_TC01_CRDCDH_3913_ManageStudiesCsvExport(hub: Hub) -> None:
     expect(studies.export_button.first).to_be_visible()
     wait_for_button_stable(studies.export_button, enabled=True)
     expect(studies.export_button.first).to_be_enabled()
-    verify_tooltip_on_hover_page(studies, studies.export_tooltip, STUDIES_EXPORT_TOOLTIP_ENABLED)
+    studies.assert_export_tooltip(empty=False)
 
     # 7. Fedlead exports the default list
     fed_total = studies.table_total()
