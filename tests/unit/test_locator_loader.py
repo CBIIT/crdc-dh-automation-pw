@@ -48,6 +48,8 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     # TC08 Manage Studies list + filters (including dropdown option placeholders)
     assert locators.get("CRDC/AILocators/Studies/List/Container")
     assert locators.get("CRDC/AILocators/Studies/List/AddStudy-Btn")
+    assert locators.get("CRDC/AILocators/Studies/List/ExportStudies-Btn")
+    assert locators.get("CRDC/AILocators/Studies/List/ExportStudies-Tooltip")
     assert locators.get("CRDC/AILocators/GenericTable/TableRow")
     assert locators.get("CRDC/AILocators/Studies/List/Filters/StudyName-TxtBx")
     assert locators.get("CRDC/AILocators/Studies/List/Filters/Program-Ddn")

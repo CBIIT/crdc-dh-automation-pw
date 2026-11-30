@@ -9,7 +9,7 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 | Area | Marker(s) | Where | State |
 |---|---|---|---|
 | Smoke | `CRDC_Smoke` | spread across the folders below | All 20 cases linked in Katalon `CRDC_Smoke.ts` are ported and audited against Katalon |
-| Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 6 of 13 runnable Katalon cases, plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [docs/auxiliary-suite-port-plan.md](docs/auxiliary-suite-port-plan.md) |
+| Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 7 of 13 runnable Katalon cases, plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [docs/auxiliary-suite-port-plan.md](docs/auxiliary-suite-port-plan.md) |
 | PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAll. Manage-scope (TC16-TC17) and notifications are deferred |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 10 cases: headers, batch errors, data file size and MD5, cross validation, validation after submit, export, history, Data Explorer view, and the upload CLI (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |

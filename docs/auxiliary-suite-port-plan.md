@@ -22,7 +22,7 @@ Goal: **`pytest -m CRDC_Auxiliary`** should cover the same Hub checks as Katalon
 | 6 | `AuxiliaryTests/TC12_SubmissionRequestsListAndFilter` | Submitter | **Done** | — | Also `CRDC_Smoke`. |
 | 7 | `AuxiliaryTests/TC05_DeleteRowsFromDataView` | Submitter | To do | Medium | Wave 2. Shares the Data View page object with TC02. |
 | 8 | `AuxiliaryTests/TC08_ManageStudiesListAndFilter` | Admin | **Done** | — | Also `CRDC_Smoke`. |
-| 9 | `AuxiliaryTests/CRDCDH-3913/TC01_CRDCDH-3913_ManageStudiesCsvExport` | Admin, Fedlead | To do | Medium | Wave 1. Read-only (no Hub writes); new export locators and a CSV oracle. |
+| 9 | `AuxiliaryTests/CRDCDH-3913/TC01_CRDCDH-3913_ManageStudiesCsvExport` | Admin, Fedlead | Done | Medium | Wave 1. Read-only (no Hub writes); export locators and CSV read/export on `StudiesListPage`, asserts in the test. |
 | 10 | `AuxiliaryTests/TC09_ManageProgramsListAndFilter` | Admin | **Done** | — | Also `CRDC_Smoke`. |
 | 11 | `AuxiliaryTests/TC16_EditExistingProgram` | Admin | To do | Medium | Wave 3. Katalon edits a hardcoded program; port must be self-contained. |
 | 12 | `AuxiliaryTests/TC15_CreateNewProgram` | Admin | To do | Low | Wave 3. Program form page object is new. |
@@ -35,7 +35,7 @@ Goal: **`pytest -m CRDC_Auxiliary`** should cover the same Hub checks as Katalon
 - `test_TC_CRDCDH-4006_ReleaseNotesPage.py`: PW-only (Xray CRDCDH-4006).
 - `test_TC_CRDCDH-4027_SdmIntegration.py` and `test_TC_CRDCDH-4027_SdmCreateAndValidate.py` (one test per file): PW-only (Xray CRDCDH-4027, story CRDCDH-3921, SDM model in the Hub). Done: Model Navigator menu and downloads; Create dialog Data Commons list; create an SDM submission, header and step 1 model line; the Hub rejects an undefined node type. Turned off by flags until the SDM model is more than a skeleton: the template zip contents check and the SDM data validation compare. Data Explorer (`test_TC_CRDCDH-4027_SdmDataExplorer.py`) is written and skipped by `RUN_SDM_DATA_EXPLORER_TEST` until a released SDM study exists on the profile. See `docs/crdcdh-4027-sdm-integration-automation.md`.
 
-**Status:** 6 of 13 runnable cases done (all six are the Smoke overlap). 7 to port.
+**Status:** 7 of 13 runnable cases done (six are the Smoke overlap, plus CRDCDH-3913 TC01). 6 to port.
 
 ---
 
@@ -43,7 +43,7 @@ Goal: **`pytest -m CRDC_Auxiliary`** should cover the same Hub checks as Katalon
 
 ### Wave 1 — Read-only export (no Hub writes)
 
-1. **CRDCDH-3913 TC01** Manage Studies CSV export (Admin, then Fedlead).
+1. **CRDCDH-3913 TC01** Manage Studies CSV export (Admin, then Fedlead). Done.
 
 Exit criteria: export UI states (enabled and empty) and CSV contents are checked for both roles, with no data created.
 
@@ -73,7 +73,7 @@ Exit criteria: `ProgramFormPage` and `StudyFormPage` fill, save and read back fi
 
 ## Per-case analysis
 
-### CRDCDH-3913 TC01 — Manage Studies CSV export (Wave 1)
+### CRDCDH-3913 TC01 — Manage Studies CSV export (Wave 1, done)
 
 Katalon flow and checks (all from `utilities.ManageStudies`):
 
@@ -90,11 +90,11 @@ Katalon flow and checks (all from `utilities.ManageStudies`):
 
 Playwright pieces:
 
-- **Reuse:** `StudiesListPage.open`, `apply_filters` (name, program, status, access type already exist), `read_table_rows`, `switch_user`, `verify_tooltip_on_hover_page`, `assert_button_enabled`, `BasePage` pagination (`verify_rows_per_page_change` code path to set 10 rows, displayed-rows text parse in `utils/table_helpers.parse_displayed_rows` for the total).
-- **Add locators:** `Studies/List/ExportStudies-Btn` and `Studies/List/ExportStudies-Tooltip` (exist in the Katalon Object Repository, not yet in `locators/`). Re-run the locator conversion or add them by hand.
-- **Add to `StudiesListPage`:** `export_button`, `export_tooltip`, `reset_filters` (Katalon defaults: empty name and dbGaP, program All, status Active, access All), `table_total()` (Katalon `getTableTotalEntryCount`), `export_csv() -> Path` (Playwright download event, as in 1035 TC101; no Downloads folder clearing).
-- **New pure module** `utils/manage_studies_export.py`: `check_export_filename`, `EXPECTED_MANAGE_STUDIES_CSV_HEADERS`, `diff_export_headers`, `count_csv_data_rows`, `rows_missing_token(csv, token)` (Name or Acronym, case-insensitive). Use `csv` module parsing (quoted cells), with unit tests.
-- **Test:** `tests/AuxiliaryTests/CRDCDH-3913/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py`, `hub` = Admin, then `switch_user(hub, "Fedlead")`.
+- **Reuse:** `StudiesListPage.open`, `apply_filters`, `switch_user`, `verify_tooltip_on_hover_page`, `wait_for_button_stable`, `BasePage.change_rows_per_page` and `read_displayed_rows`.
+- **Locators added:** `Studies/List/ExportStudies-Btn` and `ExportStudies-Tooltip`.
+- **Added to `StudiesListPage`** (`src/crdc_pw/pages/studies.py`): `export_button`, `export_tooltip`, `reset_filters`, `table_total`, `export_csv() -> Path` (download event, saved under `test-results/downloads`), `read_export_csv(path)` (stdlib `csv`), `verify_export_csv(path, ui_total=, row_contains=)`, and the expected text constants `STUDIES_EXPORT_*` (tooltips, CSV headers, file name pattern).
+- **No separate utils module:** the file name, header, row count and token checks are one `verify_export_csv` on the page. The test passes the UI total and the `autoQA` token.
+- **Test:** `tests/AuxiliaryTests/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py`, `hub` = Admin, then `switch_user(hub, "Fedlead")`. All mismatches are collected before failing.
 
 Data dependency: QA needs at least one study matching `autoQA` + `AutoTest-Program` + `Active` + `Open` (the same fixture TC08 uses).
 
@@ -188,7 +188,7 @@ Data dependency: program `auto_program` must exist on the target environment (Ka
 | Wave | Cases | Owner / ticket |
 |------|-------|----------------|
 | Done | TC03, TC04, TC08, TC09, TC10, TC12 (Smoke overlap) | |
-| 1 | CRDCDH-3913 TC01 | |
+| 1 (Done) | CRDCDH-3913 TC01 | |
 | 2 | TC02, TC05 | |
 | 3 | TC15, TC16, TC13, TC14 | |
 | Out | TC11 (Mongo), TC17 (not in suite) | |

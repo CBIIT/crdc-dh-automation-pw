@@ -4,20 +4,48 @@ Tests construct this from hub (StudiesListPage(hub)), then:
   open()            — header user menu → Manage Studies
   apply_filters()   — type/select any of study name, program, dbGaP, status, access
   read_table_rows() — current table as lists of cell text
+  reset_filters(), table_total(), export_csv(), read_export_csv(), verify_export_csv() — CSV export (CRDCDH-3913)
+  STUDIES_EXPORT_* — expected tooltips, CSV headers and file name pattern (tests import these)
 
 YAML paths stay on this page. Tests use studies.container / studies.add_study.
 """
 
 from __future__ import annotations
 
+import csv
 import logging
+import re
+from pathlib import Path
 
 from playwright.sync_api import Locator
 
+from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
 from crdc_pw.pages.header import HeaderPage
 
 log = logging.getLogger("crdc_pw.studies")
+
+STUDIES_EXPORT_TOOLTIP_ENABLED = "Export the current list of Studies to CSV."
+STUDIES_EXPORT_TOOLTIP_EMPTY = "No results to export. No studies match your filters."
+STUDIES_EXPORT_CSV_HEADERS = [
+    "Name",
+    "Acronym",
+    "dbGaPID",
+    "Access Type",
+    "Principal Investigator",
+    "ORCID",
+    "Program",
+    "Data Concierge",
+    "Status",
+    "Created Date",
+]
+STUDIES_EXPORT_CSV_NAME_PATTERN = re.compile(
+    r"^crdc-manage-studies-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.csv$"
+)
+
+_DOWNLOAD_DIR = repo_root() / "test-results" / "downloads"
+_EXPORT_BTN = "CRDC/AILocators/Studies/List/ExportStudies-Btn"
+_EXPORT_TOOLTIP = "CRDC/AILocators/Studies/List/ExportStudies-Tooltip"
 
 _CONTAINER = "CRDC/AILocators/Studies/List/Container"
 _ADD_STUDY = "CRDC/AILocators/Studies/List/AddStudy-Btn"
@@ -129,3 +157,97 @@ class StudiesListPage(BasePage):
         """Each visible data row as a list of td text (header order). Empty list if none."""
         self.wait_for_table_settled()
         return self._read_table_rows(self._loc(_TABLE_ROW))
+
+    # --- reset, total and CSV export (CRDCDH-3913) ---
+
+    @property
+    def export_button(self) -> Locator:
+        return self._loc(_EXPORT_BTN)
+
+    @property
+    def export_tooltip(self) -> Locator:
+        """Tooltip trigger wrapper. Hover this, not the button: a disabled button gets no hover."""
+        return self._loc(_EXPORT_TOOLTIP)
+
+    def reset_filters(self) -> None:
+        """Back to the list defaults: blank name and dbGaP, Program All, Status Active, Access All.
+
+        apply_filters skips blank values, so it cannot clear the text boxes (Katalon
+        resetManageStudiesFilters).
+        """
+        log.info("Reset Manage Studies filters")
+        rows = self._loc(_TABLE_ROW)
+        before = self._table_fingerprint(rows)
+        self._loc(_STUDY_NAME).first.fill("")
+        self._loc(_DBGAP).first.fill("")
+        self.select_program("All")
+        self.select_status("Active")
+        self.select_access_type("All")
+        self.wait_for_generic_table_settled(rows, previous=before)
+
+    def table_total(self) -> int:
+        """Total entries from the "from-to of total" label after the table settles; 0 if no label."""
+        self.wait_for_table_settled()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
+
+    def export_csv(self, *, timeout_s: float = 60) -> Path:
+        """Click Export and save the download under test-results/downloads with the Hub's file name.
+
+        Uses the download event, so the shared Downloads folder is not touched or cleared.
+        """
+        _DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
+            self.export_button.first.click()
+        download = download_info.value
+        name = download.suggested_filename or "crdc-manage-studies-export.csv"
+        dest = _DOWNLOAD_DIR / name
+        download.save_as(dest)
+        log.info("Manage Studies export saved: %s", name)
+        return dest
+
+    @staticmethod
+    def read_export_csv(path: Path) -> list[list[str]]:
+        """Rows of an exported CSV; the first row is the header. Blank rows are dropped."""
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            return [row for row in csv.reader(handle) if any(cell.strip() for cell in row)]
+
+    def verify_export_csv(self, path: Path, *, ui_total: int, row_contains: str | None = None) -> None:
+        """Check an exported CSV and raise one AssertionError listing every mismatch.
+
+        File name, header columns (no Action) and data row count against ui_total are always
+        checked. row_contains, when given by the test, must appear in Name or Acronym of every
+        data row (case-insensitive).
+        """
+        problems: list[str] = []
+        if not STUDIES_EXPORT_CSV_NAME_PATTERN.match(path.name):
+            problems.append(f"file name {path.name!r} does not match crdc-manage-studies-YYYY-MM-DD-HH-mm-ss.csv")
+        rows = self.read_export_csv(path)
+        if not rows:
+            raise AssertionError(f"Manage Studies export {path.name} has no header row")
+        headers, data = rows[0], rows[1:]
+        if "Action" in headers:
+            problems.append("CSV must not export the Action column")
+        if headers != STUDIES_EXPORT_CSV_HEADERS:
+            problems.append(f"headers {headers} != expected {STUDIES_EXPORT_CSV_HEADERS}")
+        if len(data) != ui_total:
+            problems.append(f"CSV has {len(data)} data rows, UI total is {ui_total}")
+        if row_contains:
+            needle = row_contains.lower()
+            missing = [
+                row[0] if row else ""
+                for row in data
+                if needle not in (row[0] if len(row) > 0 else "").lower()
+                and needle not in (row[1] if len(row) > 1 else "").lower()
+            ]
+            if missing:
+                problems.append(f"{len(missing)} row(s) without {row_contains!r} in Name or Acronym: {missing}")
+        log.info(
+            "Manage Studies export check | file=%s rows=%s ui_total=%s | %s",
+            path.name,
+            len(data),
+            ui_total,
+            "Pass" if not problems else "Fail",
+        )
+        if problems:
+            raise AssertionError(f"Manage Studies export {path.name}: " + "; ".join(problems))
