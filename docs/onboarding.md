@@ -37,13 +37,13 @@ The framework can:
 | Area | Marker(s) | Ported |
 |---|---|---|
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
-| Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Katalon TC11 Mongo is linked with `isRun=false` and stays out of scope |
+| Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
 | PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAllPermissions |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
-Not here yet: notification emails, GraphQL/API cases, the Mongo case, PBAC manage-scope (TC16-TC17), and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
+Not here yet: notification emails, GraphQL/API cases, PBAC manage-scope (TC16-TC17), and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
 
 ### End goal (after the port)
 
@@ -62,9 +62,9 @@ Replace the Katalon Hub suites with this repo so QA and CI run Playwright instea
 
 Where the remaining work stands:
 
-1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC15, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
+1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC15, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases, including TC11 Mongo), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
 2. **Next:** the rest of Data Submissions and Submission Requests
-3. **Non-browser oracles:** Mongo, GraphQL, Gmail (`utils/` already holds Excel, TSV, GitHub-raw and CLI helpers)
+3. **Non-browser oracles:** GraphQL, Gmail; Mongo is in `utils/mongo.py` (TC11). Remaining Mongo keywords (CLI `dataRecords`, PBAC counts, Data Explorer) wait for those suites
 4. **Notifications and remaining admin**
 5. **CI on every PR and on a schedule;** Katalon retired suite by suite
 
@@ -126,7 +126,7 @@ flowchart TB
 | **hub** | `src/crdc_pw/hub.py` | Thin bag the fixture hands the test: this tab, this role, locators, settings. Not the Hub website |
 | **pages** | `src/crdc_pw/pages/` | One Hub screen each (`StudiesListPage`, `HeaderPage`, …). Clicks and reads. `BasePage` holds locator resolve, Hub timeouts, and shared table / dropdown / snackbar helpers |
 | **tests** | `tests/AuxiliaryTests/`, `tests/Pbac/`, `tests/SuiteSetup/`, `tests/DataSubmissions/`, `tests/DataValidation/` | Scenario + pass/fail. Same Katalon suite names (`CRDC_Auxiliary`, `CRDC_PBAC`, `CRDC_Smoke`, `CRDC_DataValidation`) |
-| **utils** | `src/crdc_pw/utils/` | Optional oracles (Excel, TOTP, GitHub raw). Not a screen |
+| **utils** | `src/crdc_pw/utils/` | Optional oracles (Excel, TOTP, GitHub raw, Mongo). Not a screen |
 
 How one live test runs:
 
@@ -203,6 +203,7 @@ crdc-dh-automation-pw/
 | If you used this in Katalon | Look here instead |
 |---|---|
 | `Test Cases/CRDC/AuxiliaryTests/TC08_ManageStudiesListAndFilter` | `tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` |
+| `Test Cases/CRDC/AuxiliaryTests/TC11_MongoDBQuerySubmissions` | `tests/AuxiliaryTests/test_TC11_MongoDBQuerySubmissions.py` |
 | `Scripts/CRDC/.../Script….groovy` | `tests/<Area>/test_TC##_….py` |
 | `WebUI.closeBrowser()` + `loginToCrdcOtp` at the top of every script | `tests/conftest.py` (`hub` fixture) |
 | `CustomKeywords.'utilities.Login.loginToCrdcOtp'` | `src/crdc_pw/auth.py` (called by the fixture, not the test) |
@@ -212,7 +213,7 @@ crdc-dh-automation-pw/
 | Object Repository `CRDC/Login/...` | `locators/CRDC/**/*.yaml` + `LocatorLoader` |
 | `Profiles/CRDC_QA.glbl` / `GlobalVariable` | `config/qa.yaml` |
 | Test Suite `CRDC_Smoke.ts` | `pytest -m CRDC_Smoke` (all 20 linked cases ported) |
-| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` (13 of 13 runnable Katalon cases; TC15/TC16 and TC13/TC14 are combined create-then-edit; TC11 Mongo out of scope) |
+| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` (13 of 13 runnable Katalon cases; TC15/TC16 and TC13/TC14 are combined create-then-edit; TC11 creates a DS then queries DocumentDB, skipped when Mongo is unset) |
 | Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
 | `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` | `tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Test Suite `CRDC_DataValidation.ts` | `pytest -m CRDC_DataValidation` |
@@ -465,7 +466,7 @@ On Windows (PowerShell): `.venv\Scripts\Activate.ps1` instead of `source .venv/b
 cp config/qa.yaml.example config/qa.yaml
 ```
 
-Open `config/qa.yaml` and fill Email / Password / Secret for every role you need. Copy from the matching Katalon profile (`CRDC_QA` for qa). Blank roles are **skipped**, not failed. Also copy `SubmitterApiToken` from the Katalon profile if you run the upload CLI cases (smoke includes one); that case fails when it is empty.
+Open `config/qa.yaml` and fill Email / Password / Secret for every role you need. Copy from the matching Katalon profile (`CRDC_QA` for qa). Blank roles are **skipped**, not failed. Also copy `SubmitterApiToken` from the Katalon profile if you run the upload CLI cases (smoke includes one); that case fails when it is empty. For Auxiliary TC11, copy `G_MongoUri` / `G_MongoDatabase` into `MongoUri` / `MongoDatabase` (DocumentDB needs VPN/allowlist). TC11 **skips** when they are empty.
 
 For QA2 or Dev:
 

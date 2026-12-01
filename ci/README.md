@@ -96,6 +96,7 @@ The workflow in this repo is a standalone placeholder. The shared pipeline repo 
      |---|---|---|
      | `<Role>Email`, `<Role>Password`, `<Role>Secret` for `Admin`, `Fedlead`, `Dcp`, `Submitter`, `User`, `Master` | secrets | login (Login.gov plus TOTP seed) |
      | `SubmitterApiToken` | secret | upload CLI cases (the test fails without it) |
+     | `MongoUri`, `MongoDatabase` | secret, optional | Auxiliary TC11 DocumentDB. GitHub-hosted runners cannot reach DocDB; leave unset so TC11 skips. A self-hosted runner on the NIH network can set them. |
      | `BASE_URL` | variable, optional | overrides the Hub URL in the example file. Unless `ApiUrl` is also set, the API URL is derived from it (`<base url>api/graphql`), so the browser and the CLI use the same host. |
      | `ApiUrl` | variable, optional | only if the API host differs from `<base url>api/graphql`. Without a `BASE_URL` override, an unset `ApiUrl` keeps the example's own value. |
 

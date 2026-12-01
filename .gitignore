@@ -16,6 +16,9 @@ build/
 
 # One file per Katalon profile (URL + Login.gov secrets). Copy from *.yaml.example.
 config/*.yaml
+# DocumentDB TLS CA bundle (tlsCAFile on MongoUri). Never commit.
+*.pem
+config/*.pem
 
 auth/
 
