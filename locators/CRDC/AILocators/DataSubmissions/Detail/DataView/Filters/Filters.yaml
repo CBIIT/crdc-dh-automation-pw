@@ -3,5 +3,7 @@
 DeleteNodeData-Btn: "//*[@data-testid='delete-node-data-button']"
 ExportNodeData-Btn: "//*[@data-testid='export-node-data-button']"
 NodeType-Ddn: "//*[@data-testid='data-content-node-filter']"
+# Option in the open Node Type dropdown (Katalon deleteNodeFromDataView li text match).
+NodeType-Option: "//li[normalize-space(text())='{node}']"
 Status-Ddn: "//*[@data-testid='data-content-status-filter']"
 SubmittedID-TxtBx: "//*[@data-testid='data-content-submitted-id-filter']"

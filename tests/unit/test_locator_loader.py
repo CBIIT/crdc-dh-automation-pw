@@ -48,6 +48,8 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     # TC08 Manage Studies list + filters (including dropdown option placeholders)
     assert locators.get("CRDC/AILocators/Studies/List/Container")
     assert locators.get("CRDC/AILocators/Studies/List/AddStudy-Btn")
+    assert locators.get("CRDC/AILocators/Studies/List/ExportStudies-Btn")
+    assert locators.get("CRDC/AILocators/Studies/List/ExportStudies-Tooltip")
     assert locators.get("CRDC/AILocators/GenericTable/TableRow")
     assert locators.get("CRDC/AILocators/Studies/List/Filters/StudyName-TxtBx")
     assert locators.get("CRDC/AILocators/Studies/List/Filters/Program-Ddn")
@@ -62,11 +64,35 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     )
     assert "status-option-Active" in status
 
-    # TC09 Manage Programs list + filters
+    # TC09 Manage Programs list + filters; TC15/TC16 Add/Edit Program form
     assert locators.get("CRDC/AILocators/Programs/List/Container")
     assert locators.get("CRDC/AILocators/Programs/List/AddProgram-Btn")
     assert locators.get("CRDC/AILocators/Programs/List/Filters/ProgramName-TxtBx")
     assert locators.get("CRDC/AILocators/Programs/List/Filters/StudyName-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Container")
+    assert locators.get("CRDC/AILocators/Programs/Detail/ProgramName-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Abbreviation-TxtBx")
+    assert locators.get("CRDC/AILocators/Programs/Detail/Save-Btn")
+    assert locators.get("CRDC/AILocators/Programs/Detail/ProgramAddedSuccess-Msg")
+    assert locators.get("CRDC/AILocators/Programs/Detail/DuplicateNameError-Msg")
+    status_opt = locators.get("CRDC/AILocators/Programs/Detail/Status-Option", status="Active")
+    assert "Active" in status_opt
+    concierge_opt = locators.get(
+        "CRDC/AILocators/Programs/Detail/DataConcierge-Option", concierge="Auto Concierge"
+    )
+    assert "Auto Concierge" in concierge_opt
+
+    # TC13/TC14 Add/Edit Study form
+    assert locators.get("CRDC/AILocators/Studies/Detail/Container")
+    assert locators.get("CRDC/AILocators/Studies/Detail/Form")
+    assert locators.get("CRDC/AILocators/Studies/Detail/StudyName-TxtBx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/GPAName-TxtBx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/OpenAccess-Chkbx")
+    assert locators.get("CRDC/AILocators/Studies/Detail/Save-Btn")
+    program_form_opt = locators.get(
+        "CRDC/AILocators/Studies/Detail/Program-Option", program="auto_program"
+    )
+    assert "auto_program" in program_form_opt
 
     # CRDCDH-4006 Release Notes (footer link + page body)
     assert locators.get("CRDC/AILocators/Global/Footer/DesktopFooter")
@@ -95,6 +121,18 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     assert locators.get("CRDC/DataSubmissions/Validate-Btn")
     assert locators.get("CRDC/DataSubmissions/Validation/ValidationResults-Tab")
     assert locators.get("CRDC/DataSubmissions/Validation/Table-Row")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx")
+    assert locators.get("CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert")
+    assert locators.get("CRDC/AILocators/DeleteDialog/Dialog")
+    assert locators.get("CRDC/AILocators/DeleteDialog/Confirm-Btn")
+    node_opt = locators.get(
+        "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option", node="program"
+    )
+    assert "program" in node_opt
 
     # CRDCDH-3948 Submission Request form (TC01)
     assert locators.get("CRDC/AILocators/Global/Header/Desktop/SubmissionRequests-Tab")
