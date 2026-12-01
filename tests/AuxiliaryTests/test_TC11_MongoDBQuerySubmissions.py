@@ -53,7 +53,9 @@ def test_TC11_MongoDBQuerySubmissions(hub: Hub) -> None:
     # 3. Submission UUID from the Hub URL
     submission_id = detail.submission_id_from_url()
 
-    # 4. DocumentDB: the new row in submissions
+    # 4. DocumentDB: the new row in submissions.
+    # Assert here, not a mongo.py verify_*. Katalon verifyRecordReturned was only this POC
+    # plus delete-submission (a different query). Later CLI/PBAC ports need count, not this lookup.
     with Mongo(hub.settings) as mongo:
         doc = mongo.find_one("submissions", {"_id": submission_id})
         assert doc is not None, f"No submissions document for _id={submission_id}"
