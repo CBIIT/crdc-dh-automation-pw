@@ -3,6 +3,10 @@
 Tests construct ManageUsersPage or UserProfilePage from hub, then:
   open()                   — header → Manage Users or Profile
   find_and_edit(role)      — filter/paginate to pbac.{role}-automation and click Edit
+  table_total()            — pagination "from-to of total" after the table settles
+  select_role(role)        — Role dropdown by ROLE_DISPLAY key (CRDCDH-502)
+  cancel_without_saving()  — Cancel on Edit User; never Save (CRDCDH-502)
+  data_commons_*           — Edit User Data Commons field readers (CRDCDH-502)
   reset_permissions(role)  — toggle Role away and back, Save (Katalon reset)
   expand_permission_panels()
   read_permission_rows()   — (label, status) for every PBAC checkbox
@@ -40,6 +44,10 @@ ROLE_OPTION = "CRDC/ManageUsers/RoleDdn-Option"
 SAVE = "CRDC/ManageUsers/Save-Btn"
 REQUEST_ACCESS = "CRDC/ManageUsers/RequestAccess-Btn"
 SNACKBAR = "CRDC/AILocators/Global/Notistack-Snackbar"
+PROFILE_CANCEL = "CRDC/AILocators/Users/Profile/Cancel-Btn"
+DATA_COMMONS_DDN = "CRDC/AILocators/Users/Profile/DataCommons-Ddn"
+DATA_COMMONS_ASTERISK = "CRDC/AILocators/Users/Profile/DataCommons-Asterisk"
+DATA_COMMONS_OPTION = "CRDC/AILocators/Users/Profile/DataCommons-Ddn-Option"
 
 ROLE_DISPLAY = {
     "User": "User",
@@ -127,6 +135,59 @@ class PermissionForm(BasePage):
             self._loc(ROLE_OPTION, role=role_display),
         )
         log.info("Selected role: %s", role_display)
+
+    def select_role(self, role: str) -> None:
+        """Open Role and click the Hub display label for this ROLE_DISPLAY key (CRDCDH-502)."""
+        display = ROLE_DISPLAY.get(role)
+        if not display:
+            raise ValueError(f"Invalid role passed to select_role: {role}")
+        self._loc(PROFILE_CANCEL).wait_for(state="visible")
+        self._select_role(display)
+
+    def data_commons_present(self, *, timeout_ms: int | None = None) -> bool:
+        """True if the Data Commons dropdown becomes visible within timeout (default Hub timeout)."""
+        ms = self.DEFAULT_MS if timeout_ms is None else timeout_ms
+        loc = self._loc(DATA_COMMONS_DDN).first
+        try:
+            loc.wait_for(state="visible", timeout=ms)
+            return loc.is_visible()
+        except (PlaywrightTimeoutError, Error):
+            return False
+
+    def data_commons_enabled(self) -> bool:
+        """True when the Data Commons control is not Mui-disabled (Katalon assertDataCommonsFieldVisible)."""
+        css = self._loc(DATA_COMMONS_DDN).first.get_attribute("class") or ""
+        return "Mui-disabled" not in css
+
+    def data_commons_asterisk_visible(self) -> bool:
+        """True if the required asterisk on Data Commons is visible."""
+        loc = self._loc(DATA_COMMONS_ASTERISK).first
+        try:
+            loc.wait_for(state="visible", timeout=self.DEFAULT_MS)
+            return loc.is_visible()
+        except (PlaywrightTimeoutError, Error):
+            return False
+
+    def read_data_commons_option_labels(self) -> list[str]:
+        """Open Data Commons, return option texts, then Escape so nothing is selected or saved."""
+        ddn = self._loc(DATA_COMMONS_DDN).first
+        opts = self._loc(DATA_COMMONS_OPTION)
+        opened = False
+        try:
+            for _ in range(2):
+                ddn.click()
+                try:
+                    opts.first.wait_for(state="visible", timeout=self.PROBE_MS)
+                    opened = True
+                    break
+                except PlaywrightTimeoutError:
+                    continue
+            if not opened:
+                return []
+            names = [" ".join((text or "").split()) for text in opts.all_inner_texts()]
+            return [name for name in names if name]
+        finally:
+            self.page.keyboard.press("Escape")
 
     def check_all_enabled_permission_checkboxes(self) -> None:
         """Check every enabled PBAC checkbox that is not already checked (Katalon positive scenario)."""
@@ -269,6 +330,24 @@ class ManageUsersPage(PermissionForm):
         self._loc(CONTAINER).wait_for(state="visible")
         self._loc(GENERIC_ROW).or_(self._loc(HTML_ROW)).first.wait_for(state="attached")
         self.wait_for_generic_table_settled()
+
+    def table_total(self) -> int:
+        """Total entries from the "from-to of total" label after the table settles; 0 if no label."""
+        self._wait_for_table()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
+
+    def cancel_without_saving(self) -> None:
+        """Leave Edit User via Cancel and wait for the Manage Users table. Never clicks Save."""
+        cancel = self._loc(PROFILE_CANCEL).first
+        try:
+            cancel.wait_for(state="visible", timeout=5_000)
+        except PlaywrightTimeoutError:
+            log.info("cancel_without_saving: Cancel not present; assuming already on Manage Users")
+            return
+        log.info("Edit User: Cancel without saving")
+        cancel.click()
+        self._wait_for_table()
 
     def apply_positive_permission_edit(self, role: str) -> None:
         """Katalon editPbacPermissions(role, 'positive') UI only — reset, check all enabled, Save."""

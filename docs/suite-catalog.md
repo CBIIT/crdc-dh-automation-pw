@@ -1,0 +1,217 @@
+# Suite catalog
+
+Inventory of **live Hub tests in this repo today**, grouped by pytest marker (same names as Katalon `Test Suites/CRDC_*.ts`). A case can sit in more than one suite (TC08 is Auxiliary **and** Smoke).
+
+**Source of truth for counts:** `pytest --collect-only -q -m <marker>`. This file is a map; update it when you add or retire a case.
+
+From Cursor, prefix live runs with `env -u PLAYWRIGHT_BROWSERS_PATH` so Chromium is the Playwright install, not Cursor’s. After `source .venv/bin/activate` you can drop `.venv/bin/python -m`.
+
+```bash
+env -u PLAYWRIGHT_BROWSERS_PATH .venv/bin/python -m pytest --collect-only -q -m CRDC_Auxiliary
+```
+
+CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md).
+
+---
+
+## Commands (all suites that collect something)
+
+| Suite marker | Command | Serial? |
+|---|---|---|
+| Unit (no Hub) | `pytest tests/unit -m unit` | n/a |
+| `CRDC_Auxiliary` | `pytest -m CRDC_Auxiliary` | yes if you include Admin writes; headed: `--headed` |
+| `CRDC_Smoke` | `pytest -m CRDC_Smoke` | **yes** (includes PBAC TC09) |
+| Smoke without PBAC | `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4` | no (`-n` ok) |
+| `CRDC_PBAC` | `pytest -m CRDC_PBAC` | **yes**, no `-n` |
+| `CRDC_DSFlow` | `pytest -m CRDC_DSFlow` | optional |
+| `CRDC_DataFileUpload` | `pytest -m CRDC_DataFileUpload` | optional |
+| `CRDC_DataValidation` | `pytest -m CRDC_DataValidation` | optional |
+| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | `-n` ok |
+| `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
+| `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
+
+One file: `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py`. One Excel case: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08`.
+
+Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_NotCompatibleOnJenkins`, `CRDC_DebugSuite`.
+
+---
+
+## `CRDC_Auxiliary`
+
+`tests/AuxiliaryTests/`. Katalon `CRDC_Auxiliary.ts` plus PW-only extras.
+
+```bash
+pytest -m CRDC_Auxiliary
+pytest -m CRDC_Auxiliary --headed
+```
+
+| File | Katalon / notes | Also on |
+|---|---|---|
+| `test_TC03_DSTableSortingVerification.py` | TC03 table sort | Smoke |
+| `test_TC04_DSPaginationVerification.py` | TC04 pagination | Smoke |
+| `test_TC02_DeleteNodeFromDataView.py` | TC02 Data View delete node | |
+| `test_TC05_DeleteRowsFromDataView.py` | TC05 Data View delete rows | |
+| `test_TC08_ManageStudiesListAndFilter.py` | TC08 studies list | Smoke |
+| `test_TC09_ManageProgramsListAndFilter.py` | TC09 programs list | Smoke |
+| `test_TC10_DataSubmissionsListAndFilter.py` | TC10 DS list | Smoke |
+| `test_TC12_SubmissionRequestsListAndFilter.py` | TC12 SR list | Smoke |
+| `test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py` | CRDCDH-3913 studies CSV | |
+| `test_TC11_MongoDBQuerySubmissions.py` | TC11 rewritten: create DS, query `submissions`. **Skips** if `MongoUri` empty | |
+| `test_TC13_TC14_CreateAndEditStudy.py` | TC13+TC14 combined | |
+| `test_TC15_TC16_CreateAndEditProgram.py` | TC15+TC16 combined | |
+| `test_TC18_LoginAllRolesAndSwitchUser.py` | six roles (parametrized) | |
+| `test_TC_CRDCDH-4006_ReleaseNotesPage.py` | PW-only Release Notes | |
+| `test_TC_CRDCDH-4027_SdmIntegration.py` | PW-only SDM | |
+| `test_TC_CRDCDH-4027_SdmCreateAndValidate.py` | PW-only SDM | |
+| `test_TC_CRDCDH-4027_SdmDataExplorer.py` | PW-only SDM (may skip until seed) | |
+
+---
+
+## `CRDC_Smoke`
+
+All 20 cases linked in Katalon `CRDC_Smoke.ts`. Serial because of PBAC TC09.
+
+```bash
+pytest -m CRDC_Smoke
+pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4
+```
+
+| Case | File / stem | Also on |
+|---|---|---|
+| TC10 DS list | `tests/AuxiliaryTests/test_TC10_DataSubmissionsListAndFilter.py` | Auxiliary |
+| TC12 SR list | `tests/AuxiliaryTests/test_TC12_SubmissionRequestsListAndFilter.py` | Auxiliary |
+| TC08 studies | `tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` | Auxiliary |
+| TC09 programs | `tests/AuxiliaryTests/test_TC09_ManageProgramsListAndFilter.py` | Auxiliary |
+| TC03 sort | `tests/AuxiliaryTests/test_TC03_DSTableSortingVerification.py` | Auxiliary |
+| TC04 pagination | `tests/AuxiliaryTests/test_TC04_DSPaginationVerification.py` | Auxiliary |
+| CRDCDH-332 TC01 All Fields | `tests/SubmissionRequest/CRDCDH-332/test_TC01_CRDC_Submission_Request-AllFields.py` | SubmissionRequests |
+| PBAC TC09 Submitter checked | `tests/Pbac/test_TC09_CRDC-PbacCheckedPermissions-Submitter.py` | PBAC, Regression |
+| CRDCDH-697 TC01 headers | `tests/DataSubmissions/GC/CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py` | DSFlow |
+| CRDCDH-1163 TC16 DCP after submit | `tests/DataSubmissions/GC/CRDCDH-1163/test_TC16_CRDCDH-1163_DCPValidationAfterSubmissionSubmittedMetadata.py` | DSFlow |
+| CRDCDH-1051 TC25 cross validation | `tests/DataSubmissions/GC/CRDCDH-1051/test_TC25_CRDCDH-1051_VerifyDcpCrossValidation.py` | DSFlow, DataValidation |
+| CRDCDH-514 TC06 history | `tests/DataSubmissions/GC/CRDCDH-514/test_TC06_CRDCDH-514_VerifyFullDataSubmissionHistory.py` | DSFlow |
+| CRDCDH-1035 TC101 VR export | `tests/DataSubmissions/GC/CRDCDH-1035/test_TC101_CRDCDH-1035_VerifyValidationResultsExportAllRoles.py` | DSFlow |
+| CRDCDH-887 TC101 batch errors | `tests/DataSubmissions/GC/CRDCDH-887/test_TC101_CRDCDH-887_ColumnRequiredBatchErrors.py` | DataValidation, Regression |
+| CRDCDH-2864 TC102 composite id | `tests/DataSubmissions/GC/CRDCDH-2864/test_TC102_CRDCDH-2864_BatchErrorsCompositeIdRequiredProperty.py` | DataValidation, Regression |
+| CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DSFlow |
+| CRDCDH-3026 TC201 Data Explorer | `tests/DataSubmissions/GC/CRDCDH-3026/test_TC201_CRDCDH-3026_VerifyDataExplorerMetadataView.py` | DSFlow |
+| CRDCDH-686 TC03 consent code (Excel) | `tests/DataValidation/GC/CRDCDH-686-Partial/TC03_….tsv` | DataValidation_Excel |
+| CRDCDH-699 CTDC TC101 (Excel) | `tests/DataValidation/CTDC/CRDCDH-699-CTDC/TC101_….tsv` | DataValidation_Excel |
+| CRDCDH-699 ICDC TC36 (Excel) | `tests/DataValidation/ICDC/CRDCDH-699-ICDC/TC36_….tsv` | DataValidation_Excel |
+
+Needs: `SubmitterApiToken` (CLI; **fails** if empty), `automation_CompletedStudy` (TC201), Python 3.13+ for the CLI.
+
+---
+
+## `CRDC_PBAC`
+
+Serial. EnableAll is forced **last** when collected (`tests/conftest.py`). TC16/TC17 skip when `MongoUri` is empty.
+
+```bash
+pytest -m CRDC_PBAC
+pytest tests/Pbac -m CRDC_PBAC -k DefaultPermissions
+pytest tests/Pbac -m CRDC_PBAC -k 'CheckedPermissions and not UncheckedPermissions'
+pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions
+pytest tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py tests/Pbac/test_TC17_CRDC-PbacManageScope-Fedlead.py
+pytest tests/Pbac/CRDCDH-502 tests/Pbac/CRDCDH-2175
+pytest tests/SuiteSetup/test_EnableAllPermissions.py
+```
+
+| File | What | Also on |
+|---|---|---|
+| `test_TC01` … `test_TC05` `*DefaultPermissions*` | defaults Fedlead, Dcp, Admin, Submitter, User | |
+| `test_TC06` … `test_TC10` `*CheckedPermissions*` | positives; **TC09 is also Smoke** | Regression (TC07–TC10); TC06 PBAC only |
+| `test_TC11` … `test_TC15` `*UncheckedPermissions*` | negatives; TC13 is Master | Regression |
+| `test_TC16_CRDC-PbacManageScope-Admin.py` | Admin list totals vs DocumentDB `count`. **Skips** if `MongoUri` empty | Regression |
+| `test_TC17_CRDC-PbacManageScope-Fedlead.py` | Fedlead Users vs `role: Federal Lead`. **Skips** if `MongoUri` empty | Regression |
+| `CRDCDH-502/test_TC01_CRDCDH-502_AssignDataCommonsPersonnel.py` | Admin Edit User Data Commons field; never Save | Regression |
+| `CRDCDH-2175/test_TC01_CRDCDH-2175_RequestAccessStudiesInstitution.py` | Submitter Request Access dialog; never Submit | Regression |
+| `tests/SuiteSetup/test_EnableAllPermissions.py` | restore all roles | |
+
+---
+
+## `CRDC_DSFlow` and `CRDC_DataFileUpload`
+
+`tests/DataSubmissions/GC/`.
+
+```bash
+pytest -m CRDC_DSFlow
+pytest -m CRDC_DataFileUpload
+```
+
+| File | Markers |
+|---|---|
+| `CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py` | Smoke, DSFlow |
+| `CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | DataFileUpload, Regression (CLI errors) |
+| `CRDCDH-1163/test_TC16_…DCPValidationAfterSubmissionSubmittedMetadata.py` | Smoke, DSFlow |
+| `CRDCDH-1051/test_TC25_…VerifyDcpCrossValidation.py` | Smoke, DSFlow, DataValidation |
+| `CRDCDH-514/test_TC06_…VerifyFullDataSubmissionHistory.py` | Smoke, DSFlow |
+| `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DSFlow |
+| `CRDCDH-887/test_TC101_…ColumnRequiredBatchErrors.py` | Smoke, DataValidation, Regression |
+| `CRDCDH-2864/test_TC102_…BatchErrorsCompositeIdRequiredProperty.py` | Smoke, DataValidation, Regression |
+| `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DSFlow |
+| `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
+
+---
+
+## `CRDC_DataValidation` / `CRDC_DataValidation_Excel`
+
+Excel/TSV runner: both Excel markers. Also **887, 2864, 1051** carry `CRDC_DataValidation` without the `_Excel` marker.
+
+```bash
+pytest tests/DataValidation -m CRDC_DataValidation_Excel
+pytest -m CRDC_DataValidation
+```
+
+| Stem | Path |
+|---|---|
+| TC03 consent / pattern | `GC/CRDCDH-686-Partial/` (**Smoke**) |
+| TC07–TC10, TC20 | `GC/CRDCDH-686-Partial/` |
+| TC04, TC05 | `GC/CRDCDH-699/` |
+| TC01 external URL | `GC/CRDCDH-2561/` |
+| TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**) |
+| TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` |
+| TC36 related property ICDC | `ICDC/CRDCDH-699-ICDC/` (**Smoke**) |
+| TC35, TC37 ICDC | `ICDC/CRDCDH-699-ICDC/` |
+
+Details: [excel-ds-validation.md](excel-ds-validation.md).
+
+---
+
+## `CRDC_SubmissionRequests`
+
+```bash
+pytest -m CRDC_SubmissionRequests
+pytest -m CRDC_SubmissionRequests -k 3948
+```
+
+| File | Also on |
+|---|---|
+| `CRDCDH-332/test_TC01_CRDC_Submission_Request-AllFields.py` | Smoke |
+| `CRDCDH-3948/test_TC01_…_New_SaveRequiresNewContent.py` | |
+| `CRDCDH-3948/test_TC02_…_InProgress_SaveRequiresNewContent.py` | |
+| `CRDCDH-3948/test_TC03_…_InRevision_SaveRequiresNewContent.py` | |
+| `CRDCDH-3948/test_TC04_…_Reopened_SaveRequiresNewContent.py` | |
+| `CRDCDH-3952/test_TC01_…_SectionD_DateTooltips.py` | |
+
+---
+
+## `CRDC_Regression`
+
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 697 TC13.
+
+```bash
+pytest -m CRDC_Regression
+```
+
+---
+
+## Unit
+
+No browser, no Hub. Uses committed `config/*.yaml.example` when `qa.yaml` is missing.
+
+```bash
+pytest tests/unit -m unit
+```
+
+`tests/unit/test_*.py` — locators, config, Mongo skip + fake client, CLI helper, PBAC sheet, Excel loader, TOTP, etc.

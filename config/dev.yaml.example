@@ -32,6 +32,10 @@ MasterSecret:
 # SubmitterApiToken is a secret: copy it from the Katalon profile, never commit it.
 ApiUrl: https://hub-dev.datacommons.cancer.gov/api/graphql
 SubmitterApiToken:
+# DocumentDB (Auxiliary TC11, PBAC TC16/TC17). Copy G_MongoUri / G_MongoDatabase from the Katalon profile.
+# Never commit. pymongo honors tlsCAFile on the URI. TC11 skips when these are empty.
+MongoUri:
+MongoDatabase:
 # Excel-driven metadata VR cases (tests/DataValidation/**/TC*.tsv). See docs/excel-ds-validation.md.
 excel_ds_validation:
   enabled: true
