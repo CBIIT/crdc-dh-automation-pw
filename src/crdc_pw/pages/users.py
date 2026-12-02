@@ -3,6 +3,7 @@
 Tests construct ManageUsersPage or UserProfilePage from hub, then:
   open()                   — header → Manage Users or Profile
   find_and_edit(role)      — filter/paginate to pbac.{role}-automation and click Edit
+  table_total()            — pagination "from-to of total" after the table settles
   reset_permissions(role)  — toggle Role away and back, Save (Katalon reset)
   expand_permission_panels()
   read_permission_rows()   — (label, status) for every PBAC checkbox
@@ -269,6 +270,12 @@ class ManageUsersPage(PermissionForm):
         self._loc(CONTAINER).wait_for(state="visible")
         self._loc(GENERIC_ROW).or_(self._loc(HTML_ROW)).first.wait_for(state="attached")
         self.wait_for_generic_table_settled()
+
+    def table_total(self) -> int:
+        """Total entries from the "from-to of total" label after the table settles; 0 if no label."""
+        self._wait_for_table()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
 
     def apply_positive_permission_edit(self, role: str) -> None:
         """Katalon editPbacPermissions(role, 'positive') UI only — reset, check all enabled, Save."""
