@@ -58,24 +58,24 @@ class AccessRequestDialog(BasePage):
         log.info("Request Access dialog open")
 
     def is_dialog_open(self) -> bool:
-        """True if the Request Access dialog is present (Katalon fastElementPresent 3s)."""
-        return self._present(_DIALOG, timeout_ms=3_000)
+        """True if the Request Access dialog is displayed (Katalon fastElementPresent 3s)."""
+        return self._visible(_DIALOG, timeout_ms=3_000)
 
     def studies_present(self) -> bool:
-        return self._present(_STUDIES_DDN)
+        return self._visible(_STUDIES_DDN)
 
     def studies_asterisk_visible(self) -> bool:
         return self._visible(_STUDIES_ASTERISK)
 
     def institution_present(self) -> bool:
-        return self._present(_INSTITUTION_TXT)
+        return self._visible(_INSTITUTION_TXT)
 
     def institution_asterisk_visible(self) -> bool:
         return self._visible(_INSTITUTION_ASTERISK)
 
     def organization_present(self) -> bool:
-        """True if the removed Organization field is still on the dialog."""
-        return self._present(_ORGANIZATION, timeout_ms=3_000)
+        """True if the removed Organization field is still displayed on the dialog."""
+        return self._visible(_ORGANIZATION, timeout_ms=3_000)
 
     def click_submit(self) -> None:
         """Click Submit. Caller asserts helpers; this never waits for the dialog to close."""
@@ -134,15 +134,6 @@ class AccessRequestDialog(BasePage):
             self._loc(_DIALOG).wait_for(state="hidden")
         except PlaywrightTimeoutError:
             log.info("Request Access Cancel: dialog still present")
-
-    def _present(self, path: str, *, timeout_ms: int | None = None) -> bool:
-        ms = self.DEFAULT_MS if timeout_ms is None else timeout_ms
-        loc = self._loc(path).first
-        try:
-            loc.wait_for(state="attached", timeout=ms)
-            return True
-        except (PlaywrightTimeoutError, Error):
-            return False
 
     def _visible(self, path: str, *, timeout_ms: int | None = None) -> bool:
         ms = self.DEFAULT_MS if timeout_ms is None else timeout_ms
