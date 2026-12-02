@@ -112,6 +112,13 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     assert locators.get("CRDC/ManageUsers/PermissionsPanel-Ddn")
     assert locators.get("CRDC/ManageUsers/PbacOptions-Chkbx")
     assert locators.get("CRDC/AILocators/GenericTable/Pagination/NextPage-Btn")
+    assert locators.get("CRDC/AILocators/Users/Profile/DataCommons-Ddn")
+    assert locators.get("CRDC/AILocators/Users/Profile/DataCommons-Asterisk")
+    assert locators.get("CRDC/AILocators/Users/Profile/Cancel-Btn")
+    assert "access-request-dialog" in locators.get("CRDC/AILocators/AccessRequest/Dialog")
+    assert locators.get("CRDC/AILocators/AccessRequest/Studies-Ddn")
+    assert locators.get("CRDC/AILocators/AccessRequest/Institution-TxtBx")
+    assert locators.get("CRDC/AILocators/AccessRequest/Organization-Fld")
 
     # TC08 GC metadata VR (create DS, upload, Validation Results)
     assert locators.get("CRDC/AILocators/Global/Header/Desktop/DataSubmissions-Tab")

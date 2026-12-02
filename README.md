@@ -10,7 +10,7 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 |---|---|---|---|
 | Smoke | `CRDC_Smoke` | spread across the folders below | All 20 cases linked in Katalon `CRDC_Smoke.ts` are ported and audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
-| PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), then EnableAll. Remainder (CRDCDH-502, CRDCDH-2175): [docs/pbac-remaining-port-plan.md](docs/pbac-remaining-port-plan.md) |
+| PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502 Assign DCP, CRDCDH-2175 Request Access, then EnableAll |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 10 cases: headers, batch errors, data file size and MD5, cross validation, validation after submit, export, history, Data Explorer view, and the upload CLI (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |
 | Submission Requests | `CRDC_SubmissionRequests` | `tests/SubmissionRequest/` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
@@ -65,7 +65,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 pytest -m CRDC_Auxiliary
 pytest -m CRDC_Auxiliary --headed
 pytest -m CRDC_Smoke
-pytest -m CRDC_PBAC   # TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, TC16–TC17 manage-scope, then EnableAll (serial; no -n)
+pytest -m CRDC_PBAC   # TC01–TC17, CRDCDH-502, CRDCDH-2175, then EnableAll (serial; no -n)
 pytest -m CRDC_SubmissionRequests -k 3948
 ```
 
@@ -94,7 +94,7 @@ locators/CRDC/   # YAML object repository (Katalon paths preserved)
 src/crdc_pw/     # loader, config, auth, hub, pages, utils
 tests/unit/      # no browser
 tests/AuxiliaryTests/  # live Hub cases (Katalon area folders, without a CRDC/ prefix)
-tests/Pbac/      # TC01–TC05 defaults; TC06–TC10 positives; TC11–TC15 UncheckedPermissions
+tests/Pbac/      # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ ticket folders (Katalon layout)
 tests/SuiteSetup/  # EnableAllPermissions (CRDC_PBAC restore, Master)
 tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)
 tests/DataValidation/    # TSV-defined metadata validation cases (GC|ICDC|CTDC/<ticket>/TC*.tsv)
@@ -116,7 +116,7 @@ hub.locators.get("CRDC/AILocators/Global/Header/Desktop/UserName-Btn")
 
 After a successful Login.gov login, Playwright saves cookies to `auth/<profile>/<Role>.json`. A file lock next to that json means only one process OTPs a given account at a time. Later tests load the file into a new context and go to Hub; they do not re-check the header on every case. If the cookie died, one retry rewrites the json. Parallel is opt-in and must exclude PBAC: `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4`.
 
-PBAC positives use `PBACPermissions.xlsx` columns `{Role}-positive` and the shared functional handlers; negatives use `{Role}-negative` and inverted PASS (`correctly *not* accessible`). Email/notification keys remain skipped. `pytest -k UncheckedPermissions` leaves Fedlead/Dcp/Submitter/User optional boxes unchecked (TC13 restores Admin). Run EnableAll before positives or smoke; full `pytest -m CRDC_PBAC` ends with EnableAll. Live PBAC runs need an Approved SR visible to each tested role, Submitted/In Review SRs for reviewer roles, and the GC `ATS - AutoTest-Study` study plus PBAC metadata files for the applicable DS checks. Offline checks establish workbook selection and test collection, not live permission behavior. TC16–TC17 compare list totals to DocumentDB and skip when Mongo is unset. Remainder (CRDCDH-502, CRDCDH-2175): [docs/pbac-remaining-port-plan.md](docs/pbac-remaining-port-plan.md). Notification emails remain deferred.
+PBAC positives use `PBACPermissions.xlsx` columns `{Role}-positive` and the shared functional handlers; negatives use `{Role}-negative` and inverted PASS (`correctly *not* accessible`). Email/notification keys remain skipped. `pytest -k UncheckedPermissions` leaves Fedlead/Dcp/Submitter/User optional boxes unchecked (TC13 restores Admin). Run EnableAll before positives or smoke; full `pytest -m CRDC_PBAC` ends with EnableAll. Live PBAC runs need an Approved SR visible to each tested role, Submitted/In Review SRs for reviewer roles, and the GC `ATS - AutoTest-Study` study plus PBAC metadata files for the applicable DS checks. Offline checks establish workbook selection and test collection, not live permission behavior. TC16–TC17 compare list totals to DocumentDB and skip when Mongo is unset. CRDCDH-502 and CRDCDH-2175 never Save/Submit. Notification emails remain deferred.
 
 ## CI
 

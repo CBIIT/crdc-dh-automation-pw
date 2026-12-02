@@ -38,7 +38,7 @@ _FAILURE_PNG = pytest.StashKey[bytes]()
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Run EnableAllPermissions last when it is collected (Katalon CRDC_PBAC).
 
-    Full ``pytest -m CRDC_PBAC`` is TC01–TC17 then this restore. Default file order
+    Full ``pytest -m CRDC_PBAC`` is TC01–TC17, CRDCDH-502, CRDCDH-2175, then this restore. Default file order
     already places tests/SuiteSetup/ after tests/Pbac/; this hook guarantees Master
     restore stays last if collection order changes.
     """
