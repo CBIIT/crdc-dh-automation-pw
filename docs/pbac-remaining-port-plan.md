@@ -47,12 +47,12 @@ Katalon: [`Scripts/CRDC/Pbac/TC16_CRDC-PbacManageScope-Admin`](../../crdc-dh-aut
 4. Manage Institutions: UI total vs `count("institutions", {"status": "Active"})`.
 5. Manage Users: UI total vs `count("users")`.
 
-PW gaps:
+Implemented PW helpers:
 
-- Studies: [`StudiesListPage.table_total()`](../src/crdc_pw/pages/studies.py) and `apply_filters(status="All")` already exist.
-- Programs: [`ProgramsListPage`](../src/crdc_pw/pages/programs.py) has filters/open; **no `table_total()`** — add via `BasePage.read_displayed_rows()` like studies.
-- Institutions: header locator exists (`ManageInstitutions-Link`); **no `open_manage_institutions()`** and **no list page**. Locators: `locators/CRDC/AILocators/Institutions/List/` (container + Add only). Need a thin `InstitutionsListPage` (`open`, optional Active filter, `table_total`).
-- Users: [`ManageUsersPage`](../src/crdc_pw/pages/users.py) has open/find/edit; **no `table_total()`**.
+- Studies: [`StudiesListPage.table_total()`](../src/crdc_pw/pages/studies.py) and `apply_filters(status="All")` already existed.
+- Programs: [`ProgramsListPage.table_total()`](../src/crdc_pw/pages/programs.py) now reads the total via `BasePage.read_displayed_rows()`.
+- Institutions: [`InstitutionsListPage`](../src/crdc_pw/pages/institutions.py) and `HeaderPage.open_manage_institutions()` now provide navigation and table totals.
+- Users: [`ManageUsersPage.table_total()`](../src/crdc_pw/pages/users.py) now reads the total after the table settles.
 
 ### TC17 Fedlead
 
