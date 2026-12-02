@@ -6,6 +6,7 @@ Tests construct this from hub (ProgramsListPage(hub)), then:
   read_table_rows() — current table as lists of cell text
   click_add()       — Add Program (form is ProgramFormPage)
   edit_row(name)    — filter, then Edit on the matching row (form is ProgramFormPage)
+  table_total()     — pagination "from-to of total"
 
 YAML paths stay on this page. Tests use programs.container / programs.add_program.
 """
@@ -91,6 +92,12 @@ class ProgramsListPage(BasePage):
     def wait_for_table_settled(self) -> None:
         """Wait until the table spinner is gone. Used after open when no filter ran."""
         self.wait_for_generic_table_settled()
+
+    def table_total(self) -> int:
+        """Total entries from the "from-to of total" label after the table settles; 0 if no label."""
+        self.wait_for_table_settled()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
 
     def read_table_rows(self) -> list[list[str]]:
         """Each visible data row as a list of td text (header order). Empty list if none."""

@@ -2,7 +2,7 @@
 
 Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserving port of [`crdc-dh-automation`](../crdc-dh-automation) (Katalon / Selenium / Groovy), moved suite by suite. A Katalon suite is retired only after its Playwright version matches it on the same profile.
 
-**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, core pieces: conftest / auth / config / hub / pages, how to run tests, and what the port is aiming for). The map of those files is **Core pieces** in that doc. Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
+**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, core pieces: conftest / auth / config / hub / pages, how to run tests, and what the port is aiming for). The map of those files is **Core pieces** in that doc. **Which tests sit in which suite, and the run command:** [docs/suite-catalog.md](docs/suite-catalog.md). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
 
 ## What is ported
 
@@ -10,7 +10,7 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 |---|---|---|---|
 | Smoke | `CRDC_Smoke` | spread across the folders below | All 20 cases linked in Katalon `CRDC_Smoke.ts` are ported and audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
-| PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAll. Manage-scope (TC16-TC17) and notifications are deferred |
+| PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), then EnableAll. Remainder (CRDCDH-502, CRDCDH-2175): [docs/pbac-remaining-port-plan.md](docs/pbac-remaining-port-plan.md) |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 10 cases: headers, batch errors, data file size and MD5, cross validation, validation after submit, export, history, Data Explorer view, and the upload CLI (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |
 | Submission Requests | `CRDC_SubmissionRequests` | `tests/SubmissionRequest/` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
@@ -57,7 +57,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 
 - **PBAC is serial.** Run any selection that contains PBAC tests (Smoke, Regression, PBAC) without `-n`.
 - **CLI case** (CRDCDH-1405 TC101) needs `SubmitterApiToken` in your `config/<profile>.yaml` and Python 3.13 or newer. It fails, not skips, without the token.
-- **Auxiliary TC11** needs `MongoUri` and `MongoDatabase` in that yaml (copy `G_MongoUri` / `G_MongoDatabase` from the Katalon profile; DocumentDB is reachable only on the NIH network / VPN). It **skips** when they are empty so the rest of Auxiliary still runs.
+- **Auxiliary TC11** and **PBAC TC16/TC17** need `MongoUri` and `MongoDatabase` in that yaml (copy `G_MongoUri` / `G_MongoDatabase` from the Katalon profile; DocumentDB is reachable only on the NIH network / VPN). They **skip** when they are empty so the rest of Auxiliary / PBAC still runs.
 - **Data Explorer TC201** needs the `automation_CompletedStudy` study seeded on the environment.
 - `ci/run_suite.sh <marker>` runs a suite the way CI does (EnableAll before and after); see [ci/README.md](ci/README.md).
 
@@ -65,7 +65,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 pytest -m CRDC_Auxiliary
 pytest -m CRDC_Auxiliary --headed
 pytest -m CRDC_Smoke
-pytest -m CRDC_PBAC   # TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, then EnableAll (serial; no -n)
+pytest -m CRDC_PBAC   # TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, TC16–TC17 manage-scope, then EnableAll (serial; no -n)
 pytest -m CRDC_SubmissionRequests -k 3948
 ```
 
@@ -116,7 +116,7 @@ hub.locators.get("CRDC/AILocators/Global/Header/Desktop/UserName-Btn")
 
 After a successful Login.gov login, Playwright saves cookies to `auth/<profile>/<Role>.json`. A file lock next to that json means only one process OTPs a given account at a time. Later tests load the file into a new context and go to Hub; they do not re-check the header on every case. If the cookie died, one retry rewrites the json. Parallel is opt-in and must exclude PBAC: `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4`.
 
-PBAC positives use `PBACPermissions.xlsx` columns `{Role}-positive` and the shared functional handlers; negatives use `{Role}-negative` and inverted PASS (`correctly *not* accessible`). Email/notification keys remain skipped. `pytest -k UncheckedPermissions` leaves Fedlead/Dcp/Submitter/User optional boxes unchecked (TC13 restores Admin). Run EnableAll before positives or smoke; full `pytest -m CRDC_PBAC` ends with EnableAll. Live PBAC runs need an Approved SR visible to each tested role, Submitted/In Review SRs for reviewer roles, and the GC `ATS - AutoTest-Study` study plus PBAC metadata files for the applicable DS checks. Offline checks establish workbook selection and test collection, not live permission behavior. Manage-scope (TC16–TC17) and notifications remain deferred.
+PBAC positives use `PBACPermissions.xlsx` columns `{Role}-positive` and the shared functional handlers; negatives use `{Role}-negative` and inverted PASS (`correctly *not* accessible`). Email/notification keys remain skipped. `pytest -k UncheckedPermissions` leaves Fedlead/Dcp/Submitter/User optional boxes unchecked (TC13 restores Admin). Run EnableAll before positives or smoke; full `pytest -m CRDC_PBAC` ends with EnableAll. Live PBAC runs need an Approved SR visible to each tested role, Submitted/In Review SRs for reviewer roles, and the GC `ATS - AutoTest-Study` study plus PBAC metadata files for the applicable DS checks. Offline checks establish workbook selection and test collection, not live permission behavior. TC16–TC17 compare list totals to DocumentDB and skip when Mongo is unset. Remainder (CRDCDH-502, CRDCDH-2175): [docs/pbac-remaining-port-plan.md](docs/pbac-remaining-port-plan.md). Notification emails remain deferred.
 
 ## CI
 

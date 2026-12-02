@@ -1,7 +1,8 @@
-"""MongoDB / DocumentDB oracle (Katalon DatabaseUtils connect + findOne).
+"""MongoDB / DocumentDB oracle (Katalon DatabaseUtils connect + findOne / countDocuments).
 
 URI and database name come from the profile yaml (MongoUri, MongoDatabase).
 pymongo honors tlsCAFile on the URI; copy G_MongoUri from the Katalon profile as-is.
+Tests assert against find_one / count return values; this module does not verify.
 """
 
 from __future__ import annotations
@@ -19,9 +20,9 @@ log = logging.getLogger("crdc_pw.mongo")
 
 
 def skip_if_mongo_unset(settings: Settings) -> None:
-    """Skip when MongoUri or MongoDatabase is empty so Auxiliary still runs without DocDB.
+    """Skip when MongoUri or MongoDatabase is empty so Auxiliary / PBAC still run without DocDB.
 
-    Call this before creating Hub data. If both are set, connection or query failure is a hard fail.
+    Call this before creating Hub data or editing PBAC. If both are set, connection or query failure is a hard fail.
     """
     if settings.mongo_uri and settings.mongo_database:
         return
@@ -51,6 +52,13 @@ class Mongo:
         doc = self._db[collection].find_one(dict(query))
         log.info("find_one(%s) returned %s", collection, "1 document" if doc is not None else "null")
         return dict(doc) if doc is not None else None
+
+    def count(self, collection: str, query: Mapping[str, Any] | None = None) -> int:
+        """Return how many documents match query (empty filter counts the whole collection)."""
+        filt = dict(query) if query else {}
+        n = self._db[collection].count_documents(filt)
+        log.info("count(%s) = %s", collection, n)
+        return n
 
     def close(self) -> None:
         self._client.close()
