@@ -1,5 +1,6 @@
 """Page objects: one Hub screen each. Tests construct these with PageClass(hub)."""
 
+from crdc_pw.pages.access_request import AccessRequestDialog
 from crdc_pw.pages.header import HeaderPage
 from crdc_pw.pages.institutions import InstitutionsListPage
 from crdc_pw.pages.login import LoginPage
@@ -11,6 +12,7 @@ from crdc_pw.pages.submission_requests_list import SubmissionRequestsListPage
 from crdc_pw.pages.users import ManageUsersPage, UserProfilePage
 
 __all__ = [
+    "AccessRequestDialog",
     "HeaderPage",
     "InstitutionsListPage",
     "LoginPage",

@@ -38,12 +38,12 @@ The framework can:
 |---|---|---|
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
-| PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), then EnableAllPermissions |
+| PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502, CRDCDH-2175, then EnableAllPermissions |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
-Not here yet: notification emails, GraphQL/API cases, PBAC remainder (see [pbac-remaining-port-plan.md](pbac-remaining-port-plan.md): CRDCDH-502, CRDCDH-2175), and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
+Not here yet: notification emails, GraphQL/API cases, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
 
 ### End goal (after the port)
 
@@ -62,7 +62,7 @@ Replace the Katalon Hub suites with this repo so QA and CI run Playwright instea
 
 Where the remaining work stands:
 
-1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC17, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases, including TC11 Mongo), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
+1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC17 plus CRDCDH-502 and CRDCDH-2175, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases, including TC11 Mongo), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
 2. **Next:** the rest of Data Submissions and Submission Requests
 3. **Non-browser oracles:** GraphQL, Gmail; Mongo is in `utils/mongo.py` (Auxiliary TC11 `find_one`, PBAC TC16/TC17 `count`). Remaining Mongo keywords (CLI `dataRecords`, Data Explorer) wait for those suites
 4. **Notifications and remaining admin**
@@ -175,7 +175,7 @@ crdc-dh-automation-pw/
 ├── tests/                  # pytest files (Katalon Test Case / Script)
 │   ├── conftest.py         # builds `hub`: browser + login  ← start here if login fails
 │   ├── AuxiliaryTests/     # lists and filters, sorting, pagination, TC18, CRDCDH-4006, CRDCDH-4027 (SDM)
-│   ├── Pbac/               # TC01–TC05 defaults; TC06–TC10 positives; TC11–TC15 UncheckedPermissions (orchestration in src/crdc_pw/utils/pbac_helpers.py)
+│   ├── Pbac/               # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ (Katalon ticket folders)
 │   ├── SuiteSetup/         # EnableAllPermissions (CRDC_PBAC restore, Master)
 │   ├── DataSubmissions/    # DS flow by ticket folder (GC/CRDCDH-####/); metadata VR cases are under DataValidation/
 │   ├── DataValidation/     # TSV VR cases (Excel also supported): GC|ICDC|CTDC/<ticket>/TC*.tsv (mirrors Katalon DataSubmissions tree)
@@ -214,7 +214,7 @@ crdc-dh-automation-pw/
 | `Profiles/CRDC_QA.glbl` / `GlobalVariable` | `config/qa.yaml` |
 | Test Suite `CRDC_Smoke.ts` | `pytest -m CRDC_Smoke` (all 20 linked cases ported) |
 | Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` (13 of 13 runnable Katalon cases; TC15/TC16 and TC13/TC14 are combined create-then-edit; TC11 creates a DS then queries DocumentDB, skipped when Mongo is unset) |
-| Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, TC16–TC17 manage-scope, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
+| Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC17, CRDCDH-502, CRDCDH-2175, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
 | `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` | `tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Test Suite `CRDC_DataValidation.ts` | `pytest -m CRDC_DataValidation` |
 | `Test Cases/CRDC/DataSubmissions/GC/CRDCDH-686-Partial/TC08_...` | TSV: `tests/DataValidation/GC/CRDCDH-686-Partial/TC08_CRDCDH-686_VerifyInvalidIntegerValue.tsv` |
@@ -383,6 +383,10 @@ Standalone `pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions` leaves Fedle
 
 **PBAC manage-scope TC16–TC17** (`tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py`, `test_TC17_CRDC-PbacManageScope-Fedlead.py`): skip when `MongoUri` / `MongoDatabase` are empty so the rest of PBAC still runs. TC16: Admin positive, then Studies (Status=All) / Programs / Institutions / Users `table_total()` vs `Mongo.count` (`approvedStudies`, `organization` Active, `institutions` Active, `users`). TC17: Admin sets Fedlead positive, `switch_user("Fedlead")`, Users vs `users` `{role: "Federal Lead"}`. Markers `CRDC_PBAC`, `CRDC_Regression`.
 
+**CRDCDH-502** (`tests/Pbac/CRDCDH-502/test_TC01_CRDCDH-502_AssignDataCommonsPersonnel.py`): Admin, Manage Users, **never Save**. Edit Dcp — Data Commons present, enabled, required asterisk, ≥ 2 options, Escape, Cancel. Edit Submitter — Role User / Submitter / Federal Lead / Admin keeps Data Commons hidden; Role Data Commons Personnel shows it; Cancel.
+
+**CRDCDH-2175** (`tests/Pbac/CRDCDH-2175/test_TC01_CRDCDH-2175_RequestAccessStudiesInstitution.py`): Submitter, Profile, **never Submit**. Request Access tooltip, dialog Studies/Institution required, Organization absent, empty Submit helpers, Studies ≥ 2 labels, Institutions ≥ 2 ascending, type-in unique name, Cancel. `-k TC01` also matches these files; use the path to run one case.
+
 The SR Submit handler's draft-save step follows CRDCDH-3948: after filling PI information, it sets a unique PI address, verifies Save is enabled, saves, and verifies status changes from NEW to IN PROGRESS before returning to the list. This makes a real edit even when the role's PI information is prefilled.
 
 The Request Access check waits up to the standard 15-second Hub timeout for the profile button to become visible, returning False on timeout. This avoids checking visibility before the profile has rendered.
@@ -500,7 +504,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | Katalon Auxiliary suite | `pytest -m CRDC_Auxiliary` |
 | Katalon Smoke (all 20 linked cases; includes PBAC TC09 and the CLI case) | `pytest -m CRDC_Smoke` — serial |
 | Smoke excluding PBAC, four workers (cookies warm) | `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4` |
-| Katalon PBAC suite (TC01–TC17 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
+| Katalon PBAC suite (TC01–TC17 + 502 + 2175 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
 | Same, watch the browser | `pytest -m CRDC_Auxiliary --headed` |
 | TC18 one role | `pytest -m CRDC_Auxiliary -k Admin` |
 | TC08 Manage Studies list only | `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` |
@@ -508,10 +512,11 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | PBAC defaults TC01–TC05 (no EnableAll restore) | `pytest tests/Pbac -m CRDC_PBAC -k DefaultPermissions` |
 | PBAC positives TC06–TC10 (no EnableAll restore) | `pytest tests/Pbac -m CRDC_PBAC -k 'CheckedPermissions and not UncheckedPermissions'` — serial |
 | PBAC negatives TC11–TC15 (Admin restore in TC13 only) | `pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions` — serial; EnableAll after |
-| TC01 PBAC Fedlead only | `pytest tests/Pbac -m CRDC_PBAC -k TC01` |
+| TC01 PBAC Fedlead only | `pytest tests/Pbac/test_TC01_CRDC-PbacDefaultPermissions-Fedlead.py -m CRDC_PBAC` |
 | PBAC TC06 Fedlead functional only | `pytest tests/Pbac/test_TC06_CRDC-PbacCheckedPermissions-Fedlead.py -m CRDC_PBAC` |
 | PBAC TC13 Admin unchecked (Master) | `pytest tests/Pbac/test_TC13_CRDC-PbacUncheckedPermissions-Admin.py -m CRDC_PBAC` |
 | PBAC TC16/TC17 manage-scope vs DocumentDB | `pytest tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py tests/Pbac/test_TC17_CRDC-PbacManageScope-Fedlead.py` |
+| PBAC CRDCDH-502 / 2175 | `pytest tests/Pbac/CRDCDH-502 tests/Pbac/CRDCDH-2175` |
 | EnableAllPermissions only (Master) | `pytest tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Katalon Data Validation suite | `pytest -m CRDC_DataValidation` |
 | TC08 invalid integer (GC metadata VR) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |

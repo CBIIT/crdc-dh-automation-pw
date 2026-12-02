@@ -105,7 +105,7 @@ Needs: `SubmitterApiToken` (CLI; **fails** if empty), `automation_CompletedStudy
 
 ## `CRDC_PBAC`
 
-Serial. EnableAll is forced **last** when collected (`tests/conftest.py`). Remainder (CRDCDH-502, CRDCDH-2175): [pbac-remaining-port-plan.md](pbac-remaining-port-plan.md). TC16/TC17 skip when `MongoUri` is empty.
+Serial. EnableAll is forced **last** when collected (`tests/conftest.py`). TC16/TC17 skip when `MongoUri` is empty.
 
 ```bash
 pytest -m CRDC_PBAC
@@ -113,6 +113,7 @@ pytest tests/Pbac -m CRDC_PBAC -k DefaultPermissions
 pytest tests/Pbac -m CRDC_PBAC -k 'CheckedPermissions and not UncheckedPermissions'
 pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions
 pytest tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py tests/Pbac/test_TC17_CRDC-PbacManageScope-Fedlead.py
+pytest tests/Pbac/CRDCDH-502 tests/Pbac/CRDCDH-2175
 pytest tests/SuiteSetup/test_EnableAllPermissions.py
 ```
 
@@ -123,6 +124,8 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 | `test_TC11` … `test_TC15` `*UncheckedPermissions*` | negatives; TC13 is Master | Regression |
 | `test_TC16_CRDC-PbacManageScope-Admin.py` | Admin list totals vs DocumentDB `count`. **Skips** if `MongoUri` empty | Regression |
 | `test_TC17_CRDC-PbacManageScope-Fedlead.py` | Fedlead Users vs `role: Federal Lead`. **Skips** if `MongoUri` empty | Regression |
+| `CRDCDH-502/test_TC01_CRDCDH-502_AssignDataCommonsPersonnel.py` | Admin Edit User Data Commons field; never Save | Regression |
+| `CRDCDH-2175/test_TC01_CRDCDH-2175_RequestAccessStudiesInstitution.py` | Submitter Request Access dialog; never Submit | Regression |
 | `tests/SuiteSetup/test_EnableAllPermissions.py` | restore all roles | |
 
 ---
