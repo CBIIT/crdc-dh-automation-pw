@@ -7,6 +7,7 @@ The UI reads Server-Sent Events from /stream/<run_id> for live logs.
 """
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import queue
@@ -97,17 +98,62 @@ def _popen_kwargs() -> dict:
     return kwargs
 
 
+_STOP_WAIT_S = 10
+
+
 def _stop_process(process: subprocess.Popen) -> None:
+    """Stop pytest and Chromium, not only the wrap script.
+
+    POSIX runs use a new session so killpg reaches the group. Windows Stop
+    uses taskkill /T because terminate() only kills the wrap PID.
+    """
+    if process.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True,
+            check=False,
+        )
+        try:
+            process.wait(timeout=_STOP_WAIT_S)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return
     try:
-        if sys.platform == "win32":
-            process.terminate()
-        else:
-            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+        os.killpg(os.getpgid(process.pid), signal.SIGTERM)
     except (ProcessLookupError, PermissionError, OSError):
         try:
             process.terminate()
-        except Exception:
+        except OSError:
+            return
+    try:
+        process.wait(timeout=_STOP_WAIT_S)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            process.kill()
+        except OSError:
             pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _stop_active_run() -> None:
+    with _state["lock"]:
+        process = _state.get("process")
+        running = _state.get("status") == "running"
+    if running and process is not None:
+        _stop_process(process)
+
+
+atexit.register(_stop_active_run)
 
 
 @app.route("/")
@@ -135,7 +181,11 @@ def status():
 
 @app.route("/run", methods=["POST"])
 def run():
-    body = request.get_json(force=True, silent=True) or {}
+    if not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     env_key = body.get("env", "qa")
     suite_key = body.get("suite", "unit")
     headed = bool(body.get("headed"))
@@ -148,7 +198,7 @@ def run():
         headed = False
 
     yaml_path = _profile_yaml(env_key)
-    if not yaml_path.is_file():
+    if suite_key != "unit" and not yaml_path.is_file():
         return jsonify({
             "error": (
                 f"Missing {yaml_path.relative_to(PROJECT_ROOT)}. "

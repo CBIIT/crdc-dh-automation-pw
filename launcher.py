@@ -9,12 +9,15 @@ Requires Flask: pip install -e ".[ui]"
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import signal
 import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -38,8 +41,6 @@ def _find_port(start: int = DEFAULT_PORT) -> int:
 
 
 def _wait_for_server(url: str, timeout: float = 20.0) -> bool:
-    import urllib.request
-
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
@@ -48,6 +49,36 @@ def _wait_for_server(url: str, timeout: float = 20.0) -> bool:
         except Exception:
             time.sleep(0.25)
     return False
+
+
+def _stop_active_run(url: str, timeout: float = 20.0) -> None:
+    """Ask Flask to stop pytest before the launcher kills the server.
+
+    Test processes are started in their own session, so terminating Flask
+    alone leaves them running against shared Hub accounts.
+    """
+    try:
+        with urllib.request.urlopen(f"{url}/status", timeout=2) as resp:
+            data = json.loads(resp.read().decode())
+    except (OSError, urllib.error.URLError, json.JSONDecodeError, TimeoutError):
+        return
+    if data.get("status") != "running" or not data.get("run_id"):
+        return
+    req = urllib.request.Request(f"{url}/stop/{data['run_id']}", method="POST", data=b"")
+    try:
+        urllib.request.urlopen(req, timeout=timeout)
+    except (OSError, urllib.error.URLError, TimeoutError):
+        pass
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f"{url}/status", timeout=2) as resp:
+                data = json.loads(resp.read().decode())
+            if data.get("status") != "running":
+                return
+        except (OSError, urllib.error.URLError, json.JSONDecodeError, TimeoutError):
+            return
+        time.sleep(0.25)
 
 
 def _check_flask() -> None:
@@ -68,12 +99,24 @@ def main() -> None:
     env = os.environ.copy()
     env["FLASK_APP"] = str(UI_APP)
     env["FLASK_ENV"] = "production"
-    cmd = [python, "-m", "flask", "--app", str(UI_APP), "run", "--port", str(port), "--no-reload"]
+    cmd = [
+        python,
+        "-m",
+        "flask",
+        "--app",
+        str(UI_APP),
+        "run",
+        "--port",
+        str(port),
+        "--no-reload",
+        "--with-threads",
+    ]
     print(f"Starting CRDC Data Hub Test Runner on {url} …")
     server = subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=sys.stdout, stderr=sys.stderr)
 
     def _shutdown(signum=None, frame=None):
         print("\nShutting down…")
+        _stop_active_run(url)
         server.terminate()
         try:
             server.wait(timeout=5)

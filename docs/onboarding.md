@@ -510,7 +510,7 @@ pip install -e ".[ui]"
 python launcher.py
 ```
 
-Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). You need `config/<profile>.yaml` (copy the `.example` and fill it). The UI does not print that file. Tick **Headed** to watch Chromium (`--headed`); it does nothing for Unit.
+Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Live suites need `config/<profile>.yaml` (copy the `.example` and fill it); Unit can run from the example fallback. The UI does not print that file. Tick **Headed** to watch Chromium (`--headed`); it does nothing for Unit. Closing the launcher stops an in-progress pytest run so shared Hub accounts are not left mid-test.
 
 ### Command line
 

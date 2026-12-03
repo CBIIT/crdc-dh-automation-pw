@@ -62,7 +62,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 - **Auxiliary TC11** and **PBAC TC16/TC17** need `MongoUri` and `MongoDatabase` in that yaml (copy `G_MongoUri` / `G_MongoDatabase` from the Katalon profile; DocumentDB is reachable only on the NIH network / VPN). They **skip** when they are empty so the rest of Auxiliary / PBAC still runs.
 - **Data Explorer TC201** needs the `automation_CompletedStudy` study seeded on the environment.
 - `ci/run_suite.sh <marker>` runs a suite the way CI does (EnableAll before and after); see [ci/README.md](ci/README.md).
-- **Local UI:** `pip install -e ".[ui]"` then `python launcher.py` (or double-click `launcher.command` / `launcher.bat`). Pick Dev/QA/QA2 and a suite; Smoke and PBAC run EnableAll first (and restore after Smoke). Needs `config/<profile>.yaml`. PBAC/Smoke stay serial. Windows does not need Git Bash.
+- **Local UI:** `pip install -e ".[ui]"` then `python launcher.py` (or double-click `launcher.command` / `launcher.bat`). Pick Dev/QA/QA2 and a suite; Smoke and PBAC run EnableAll first (and restore after Smoke). Live suites need `config/<profile>.yaml`; Unit does not. PBAC/Smoke stay serial. Windows does not need Git Bash. Closing the UI stops an in-progress run.
 
 ```bash
 pytest -m CRDC_Auxiliary
