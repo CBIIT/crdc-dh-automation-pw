@@ -38,6 +38,9 @@ dev = [
     "types-PyYAML>=6.0",
     "types-openpyxl>=3.1",
 ]
+ui = [
+    "flask",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

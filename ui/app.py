@@ -1,0 +1,312 @@
+"""
+CRDC Data Hub Test Runner — Flask backend for the local web UI.
+
+POST /run starts a pytest (or EnableAll wrap) subprocess with CRDC_PROFILE set.
+The UI reads Server-Sent Events from /stream/<run_id> for live logs.
+/status exposes coarse state; POST /stop/<run_id> signals the process group.
+"""
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import queue
+import signal
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from flask import Flask, Response, jsonify, render_template, request
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROFILES = ("dev", "qa", "qa2")
+SUITE_KEYS = (
+    "unit",
+    "smoke",
+    "auxiliary",
+    "pbac",
+    "sr",
+    "dsflow",
+    "datafileupload",
+    "dataval",
+)
+
+app = Flask(__name__)
+
+_state: dict = {
+    "run_id": None,
+    "status": "idle",
+    "exit_code": None,
+    "suite": None,
+    "env": None,
+    "started_at": None,
+    "finished_at": None,
+    "process": None,
+    "output_queue": None,
+    "stage": 0,
+    "lock": threading.Lock(),
+}
+
+
+def _profile_yaml(profile: str) -> Path:
+    return PROJECT_ROOT / "config" / f"{profile}.yaml"
+
+
+def _build_cmd(suite_key: str, headed: bool) -> list[str]:
+    py = sys.executable
+    wrap = str(PROJECT_ROOT / "ui" / "run_hub_suite.py")
+    if suite_key == "unit":
+        return [py, "-m", "pytest", "tests/unit", "-m", "unit", "-n", "0"]
+    if suite_key == "smoke":
+        cmd = [py, wrap, "CRDC_Smoke"]
+        if headed:
+            cmd.append("--headed")
+        return cmd
+    if suite_key == "pbac":
+        cmd = [py, wrap, "CRDC_PBAC"]
+        if headed:
+            cmd.append("--headed")
+        return cmd
+    markers = {
+        "auxiliary": ["-m", "CRDC_Auxiliary"],
+        "sr": ["-m", "CRDC_SubmissionRequests"],
+        "dsflow": ["-m", "CRDC_DSFlow"],
+        "datafileupload": ["-m", "CRDC_DataFileUpload"],
+        "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
+    }
+    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", "0", "--tracing=off"]
+    if headed:
+        cmd.append("--headed")
+    return cmd
+
+
+def _popen_kwargs() -> dict:
+    kwargs: dict = {
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.STDOUT,
+        "cwd": str(PROJECT_ROOT),
+        "text": True,
+        "bufsize": 1,
+    }
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    return kwargs
+
+
+_STOP_WAIT_S = 10
+
+
+def _stop_process(process: subprocess.Popen) -> None:
+    """Stop pytest and Chromium, not only the wrap script.
+
+    POSIX runs use a new session so killpg reaches the group. Windows Stop
+    uses taskkill /T because terminate() only kills the wrap PID.
+    """
+    if process.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True,
+            check=False,
+        )
+        try:
+            process.wait(timeout=_STOP_WAIT_S)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return
+    try:
+        os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            process.terminate()
+        except OSError:
+            return
+    try:
+        process.wait(timeout=_STOP_WAIT_S)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            process.kill()
+        except OSError:
+            pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _stop_active_run() -> None:
+    with _state["lock"]:
+        process = _state.get("process")
+        running = _state.get("status") == "running"
+    if running and process is not None:
+        _stop_process(process)
+
+
+atexit.register(_stop_active_run)
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/status")
+def status():
+    with _state["lock"]:
+        elapsed = None
+        if _state["started_at"] is not None:
+            end = _state["finished_at"] or time.time()
+            elapsed = round(end - _state["started_at"], 1)
+        return jsonify({
+            "status": _state["status"],
+            "run_id": _state["run_id"],
+            "exit_code": _state["exit_code"],
+            "suite": _state["suite"],
+            "env": _state["env"],
+            "elapsed": elapsed,
+            "stage": _state["stage"],
+        })
+
+
+@app.route("/run", methods=["POST"])
+def run():
+    if not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+    env_key = body.get("env", "qa")
+    suite_key = body.get("suite", "unit")
+    headed = bool(body.get("headed"))
+
+    if env_key not in PROFILES:
+        return jsonify({"error": f"Unknown environment: {env_key}"}), 400
+    if suite_key not in SUITE_KEYS:
+        return jsonify({"error": f"Unknown suite: {suite_key}"}), 400
+    if headed and suite_key == "unit":
+        headed = False
+
+    yaml_path = _profile_yaml(env_key)
+    if suite_key != "unit" and not yaml_path.is_file():
+        return jsonify({
+            "error": (
+                f"Missing {yaml_path.relative_to(PROJECT_ROOT)}. "
+                f"Copy config/{env_key}.yaml.example to config/{env_key}.yaml and fill it in."
+            ),
+        }), 400
+
+    with _state["lock"]:
+        if _state["status"] == "running":
+            return jsonify({"error": "A run is already in progress"}), 409
+
+        run_id = str(uuid.uuid4())
+        cmd = _build_cmd(suite_key, headed)
+
+        env = os.environ.copy()
+        env["CRDC_PROFILE"] = env_key
+        env["PYTHONUNBUFFERED"] = "1"
+        env.pop("PLAYWRIGHT_BROWSERS_PATH", None)
+
+        kwargs = _popen_kwargs()
+        kwargs["env"] = env
+        process = subprocess.Popen(cmd, **kwargs)
+
+        q: queue.Queue[str | None] = queue.Queue()
+        _state.update({
+            "run_id": run_id,
+            "status": "running",
+            "exit_code": None,
+            "suite": suite_key,
+            "env": env_key,
+            "started_at": time.time(),
+            "finished_at": None,
+            "process": process,
+            "output_queue": q,
+            "stage": 0,
+        })
+
+    threading.Thread(
+        target=_drain_process,
+        args=(process, q, run_id),
+        daemon=True,
+    ).start()
+
+    return jsonify({"run_id": run_id})
+
+
+@app.route("/stream/<run_id>")
+def stream(run_id: str):
+    def generate():
+        with _state["lock"]:
+            current_id = _state["run_id"]
+            q = _state["output_queue"]
+
+        if current_id != run_id or q is None:
+            yield _sse_event("done", json.dumps({"exit_code": None, "stale": True}))
+            return
+
+        while True:
+            try:
+                item = q.get(timeout=30)
+            except queue.Empty:
+                yield ": keep-alive\n\n"
+                continue
+
+            if item is None:
+                with _state["lock"]:
+                    ec = _state["exit_code"]
+                    stage = _state["stage"]
+                yield _sse_event("done", json.dumps({"exit_code": ec, "stage": stage}))
+                return
+
+            yield _sse_event("log", json.dumps({"line": item}))
+
+    return Response(
+        generate(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/stop/<run_id>", methods=["POST"])
+def stop(run_id: str):
+    with _state["lock"]:
+        if _state["run_id"] != run_id:
+            return jsonify({"error": "Run ID not found"}), 404
+        process = _state["process"]
+        if process is None or _state["status"] != "running":
+            return jsonify({"error": "No active process"}), 409
+
+    _stop_process(process)
+    return jsonify({"ok": True})
+
+
+def _drain_process(process: subprocess.Popen, q: queue.Queue, run_id: str) -> None:
+    try:
+        for line in process.stdout:  # type: ignore[union-attr]
+            q.put(line.rstrip("\n"))
+    finally:
+        process.wait()
+        exit_code = process.returncode
+        with _state["lock"]:
+            if _state["run_id"] == run_id:
+                _state["status"] = "done"
+                _state["exit_code"] = exit_code
+                _state["finished_at"] = time.time()
+                _state["process"] = None
+        q.put(None)
+
+
+def _sse_event(event: str, data: str) -> str:
+    return f"event: {event}\ndata: {data}\n\n"

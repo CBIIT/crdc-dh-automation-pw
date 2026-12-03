@@ -10,7 +10,7 @@ From Cursor, prefix live runs with `env -u PLAYWRIGHT_BROWSERS_PATH` so Chromium
 env -u PLAYWRIGHT_BROWSERS_PATH .venv/bin/python -m pytest --collect-only -q -m CRDC_Auxiliary
 ```
 
-CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md).
+CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md). Local UI (pick profile + suite, live log): `pip install -e ".[ui]"` then `python launcher.py`.
 
 ---
 
@@ -26,7 +26,7 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | `CRDC_DSFlow` | `pytest -m CRDC_DSFlow` | optional |
 | `CRDC_DataFileUpload` | `pytest -m CRDC_DataFileUpload` | optional |
 | `CRDC_DataValidation` | `pytest -m CRDC_DataValidation` | optional |
-| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | `-n` ok |
+| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | yes (shared study; `-n` mixed VR) |
 | `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
 | `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
 

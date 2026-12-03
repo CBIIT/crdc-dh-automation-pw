@@ -197,7 +197,9 @@ crdc-dh-automation-pw/
 ├── config/                 # dev / qa / qa2 (was Profiles/*.glbl)
 ├── auth/                   # saved Login.gov cookies (gitignored)
 ├── reports/                # HTML + failure screenshots (gitignored)
-└── docs/                   # onboarding, suite catalog, validation framework, port plans
+├── docs/                   # onboarding, suite catalog, validation framework, port plans
+├── ui/                     # local Flask test-runner (python launcher.py)
+└── launcher.py             # also launcher.command / launcher.bat
 ```
 
 | If you used this in Katalon | Look here instead |
@@ -491,11 +493,26 @@ pytest tests/unit -m unit
 
 All of these should pass on a fresh clone, even before you fill `qa.yaml`.
 
-Optional lint (not required to run tests, does not run on `git commit`): `pip install -e ".[dev]"` then `ruff check src tests` and `mypy src/crdc_pw`.
+Optional lint (not required to run tests, does not run on `git commit`): `pip install -e ".[dev]"` then `ruff check src tests` and `mypy src/crdc_pw`. Optional local UI: `pip install -e ".[ui]"` then `python launcher.py`.
 
 ---
 
 ## Run tests
+
+Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists: [suite-catalog.md](suite-catalog.md).
+
+### Local test-runner UI
+
+Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. Smoke and PBAC run EnableAll first (Smoke also restores after). PBAC and Smoke stay serial. Windows does not need Git Bash.
+
+```bash
+pip install -e ".[ui]"
+python launcher.py
+```
+
+Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Live suites need `config/<profile>.yaml` (copy the `.example` and fill it); Unit can run from the example fallback. The UI does not print that file. Tick **Headed** to watch Chromium (`--headed`); it does nothing for Unit. Closing the launcher stops an in-progress pytest run so shared Hub accounts are not left mid-test.
+
+### Command line
 
 Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists: [suite-catalog.md](suite-catalog.md).
 
