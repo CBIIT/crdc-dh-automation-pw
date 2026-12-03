@@ -10,7 +10,7 @@ From Cursor, prefix live runs with `env -u PLAYWRIGHT_BROWSERS_PATH` so Chromium
 env -u PLAYWRIGHT_BROWSERS_PATH .venv/bin/python -m pytest --collect-only -q -m CRDC_Auxiliary
 ```
 
-CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md).
+CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md). Local UI (pick profile + suite, live log): `pip install -e ".[ui]"` then `python launcher.py`.
 
 ---
 
@@ -26,7 +26,7 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | `CRDC_DSFlow` | `pytest -m CRDC_DSFlow` | optional |
 | `CRDC_DataFileUpload` | `pytest -m CRDC_DataFileUpload` | optional |
 | `CRDC_DataValidation` | `pytest -m CRDC_DataValidation` | optional |
-| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | `-n` ok |
+| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | yes (shared study; `-n` mixed VR) |
 | `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
 | `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
 
@@ -38,11 +38,12 @@ Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDC
 
 ## `CRDC_Auxiliary`
 
-`tests/AuxiliaryTests/`. Katalon `CRDC_Auxiliary.ts` plus PW-only extras.
+`tests/AuxiliaryTests/`. Numbered TCs at this level; ticketed cases under `CRDCDH-3913/`, `CRDCDH-4006/`, `CRDCDH-4027/`. Katalon `CRDC_Auxiliary.ts` plus PW-only extras.
 
 ```bash
 pytest -m CRDC_Auxiliary
 pytest -m CRDC_Auxiliary --headed
+pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027
 ```
 
 | File | Katalon / notes | Also on |
@@ -55,15 +56,15 @@ pytest -m CRDC_Auxiliary --headed
 | `test_TC09_ManageProgramsListAndFilter.py` | TC09 programs list | Smoke |
 | `test_TC10_DataSubmissionsListAndFilter.py` | TC10 DS list | Smoke |
 | `test_TC12_SubmissionRequestsListAndFilter.py` | TC12 SR list | Smoke |
-| `test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py` | CRDCDH-3913 studies CSV | |
+| `CRDCDH-3913/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py` | CRDCDH-3913 studies CSV | |
 | `test_TC11_MongoDBQuerySubmissions.py` | TC11 rewritten: create DS, query `submissions`. **Skips** if `MongoUri` empty | |
 | `test_TC13_TC14_CreateAndEditStudy.py` | TC13+TC14 combined | |
 | `test_TC15_TC16_CreateAndEditProgram.py` | TC15+TC16 combined | |
 | `test_TC18_LoginAllRolesAndSwitchUser.py` | six roles (parametrized) | |
-| `test_TC_CRDCDH-4006_ReleaseNotesPage.py` | PW-only Release Notes | |
-| `test_TC_CRDCDH-4027_SdmIntegration.py` | PW-only SDM | |
-| `test_TC_CRDCDH-4027_SdmCreateAndValidate.py` | PW-only SDM | |
-| `test_TC_CRDCDH-4027_SdmDataExplorer.py` | PW-only SDM (may skip until seed) | |
+| `CRDCDH-4006/test_TC_CRDCDH-4006_ReleaseNotesPage.py` | PW-only Release Notes | |
+| `CRDCDH-4027/test_TC_CRDCDH-4027_SdmIntegration.py` | PW-only SDM | |
+| `CRDCDH-4027/test_TC_CRDCDH-4027_SdmCreateAndValidate.py` | PW-only SDM | |
+| `CRDCDH-4027/test_TC_CRDCDH-4027_SdmDataExplorer.py` | PW-only SDM (may skip until seed) | |
 
 ---
 

@@ -31,6 +31,8 @@ source .venv/bin/activate
 pip install -e .
 # optional: ruff and mypy (not required to run tests)
 # pip install -e ".[dev]"
+# optional: local test-runner UI
+# pip install -e ".[ui]"
 playwright install chromium
 cp config/qa.yaml.example config/qa.yaml
 ```
@@ -60,6 +62,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 - **Auxiliary TC11** and **PBAC TC16/TC17** need `MongoUri` and `MongoDatabase` in that yaml (copy `G_MongoUri` / `G_MongoDatabase` from the Katalon profile; DocumentDB is reachable only on the NIH network / VPN). They **skip** when they are empty so the rest of Auxiliary / PBAC still runs.
 - **Data Explorer TC201** needs the `automation_CompletedStudy` study seeded on the environment.
 - `ci/run_suite.sh <marker>` runs a suite the way CI does (EnableAll before and after); see [ci/README.md](ci/README.md).
+- **Local UI:** `pip install -e ".[ui]"` then `python launcher.py` (or double-click `launcher.command` / `launcher.bat`). Pick Dev/QA/QA2 and a suite; Smoke and PBAC run EnableAll first (and restore after Smoke). Live suites need `config/<profile>.yaml`; Unit does not. PBAC/Smoke stay serial. Windows does not need Git Bash. Closing the UI stops an in-progress run.
 
 ```bash
 pytest -m CRDC_Auxiliary
@@ -93,7 +96,7 @@ config/          # *.yaml.example committed; dev.yaml / qa.yaml / qa2.yaml gitig
 locators/CRDC/   # YAML object repository (Katalon paths preserved)
 src/crdc_pw/     # loader, config, auth, hub, pages, utils
 tests/unit/      # no browser
-tests/AuxiliaryTests/  # live Hub cases (Katalon area folders, without a CRDC/ prefix)
+tests/AuxiliaryTests/  # numbered TCs at this level; CRDCDH-3913/, CRDCDH-4006/, CRDCDH-4027/ ticket folders
 tests/Pbac/      # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ ticket folders (Katalon layout)
 tests/SuiteSetup/  # EnableAllPermissions (CRDC_PBAC restore, Master)
 tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)
@@ -101,6 +104,8 @@ tests/DataValidation/    # TSV-defined metadata validation cases (GC|ICDC|CTDC/<
 tests/SubmissionRequest/ # SR form and list cases by ticket folder
 InputFiles/CRDC/ # PBACPermissions.xlsx, MetadataData/<case>/ upload + expected TSVs
 docs/            # onboarding, validation framework, port plans
+ui/              # local Flask test-runner (python launcher.py)
+launcher.py      # opens the UI in a browser (also launcher.command / launcher.bat)
 tools/           # crdc-datahub-cli-uploader (used by the CLI case)
 auth/            # storage_state JSON (gitignored)
 ci/              # GitHub Actions helper that writes the gitignored yaml from secrets
