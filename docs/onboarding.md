@@ -174,7 +174,7 @@ flowchart LR
 crdc-dh-automation-pw/
 ├── tests/                  # pytest files (Katalon Test Case / Script)
 │   ├── conftest.py         # builds `hub`: browser + login  ← start here if login fails
-│   ├── AuxiliaryTests/     # lists and filters, sorting, pagination, TC18, CRDCDH-4006, CRDCDH-4027 (SDM)
+│   ├── AuxiliaryTests/     # numbered TCs at this level; CRDCDH-3913/, CRDCDH-4006/, CRDCDH-4027/ ticket folders
 │   ├── Pbac/               # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ (Katalon ticket folders)
 │   ├── SuiteSetup/         # EnableAllPermissions (CRDC_PBAC restore, Master)
 │   ├── DataSubmissions/    # DS flow by ticket folder (GC/CRDCDH-####/); metadata VR cases are under DataValidation/
@@ -203,6 +203,7 @@ crdc-dh-automation-pw/
 | If you used this in Katalon | Look here instead |
 |---|---|
 | `Test Cases/CRDC/AuxiliaryTests/TC08_ManageStudiesListAndFilter` | `tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` |
+| `Test Cases/CRDC/AuxiliaryTests/CRDCDH-3913/TC01_CRDCDH-3913_ManageStudiesCsvExport` | `tests/AuxiliaryTests/CRDCDH-3913/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py` |
 | `Test Cases/CRDC/AuxiliaryTests/TC11_MongoDBQuerySubmissions` | `tests/AuxiliaryTests/test_TC11_MongoDBQuerySubmissions.py` |
 | `Scripts/CRDC/.../Script….groovy` | `tests/<Area>/test_TC##_….py` |
 | `WebUI.closeBrowser()` + `loginToCrdcOtp` at the top of every script | `tests/conftest.py` (`hub` fixture) |
@@ -353,7 +354,7 @@ pytest
 
 **TC18** only asserts that each role landed on Hub (header username, URL is Data Commons, not Login.gov). It parametrizes `hub` across the six roles; there is no list page after login.
 
-**CRDCDH-4006** (`tests/AuxiliaryTests/test_TC_CRDCDH-4006_ReleaseNotesPage.py`, story CRDCDH-3974): footer → `/release-notes`, markdown visible, error alert hidden, CMS parity vs static-content branch, no YAML frontmatter in UI.
+**CRDCDH-4006** (`tests/AuxiliaryTests/CRDCDH-4006/test_TC_CRDCDH-4006_ReleaseNotesPage.py`, story CRDCDH-3974): footer → `/release-notes`, markdown visible, error alert hidden, CMS parity vs static-content branch, no YAML frontmatter in UI.
 
 **PBAC defaults TC01–TC05** (`tests/Pbac/test_TC0*_CRDC-PbacDefaultPermissions-*.py`): Admin phase uses `crdc_pw.utils.pbac_helpers.verify_role_defaults_as_admin` + `PBACPermissions.xlsx`. Self phase: **Fedlead, Dcp, Admin** compare `{Role}-self` on Profile; **Submitter, User** assert PBAC panels are **not** visible on Profile (Katalon `verifyPbacPermissionDefaults` Submitter-self / User-self branch). Fixture starts as Admin; TC02/04/05 call `switch_user`. TC03 stays Admin for Admin-self. Standalone `pytest -m CRDC_PBAC -k TC01` leaves roles at sheet defaults; full `pytest -m CRDC_PBAC` runs **EnableAllPermissions** last ([tests/SuiteSetup/test_EnableAllPermissions.py](../tests/SuiteSetup/test_EnableAllPermissions.py): `ManageUsersPage.enable_all_permissions` per role).
 
@@ -523,7 +524,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | TC01 DS summary headers (CRDCDH-697) | `pytest -m CRDC_Smoke -k VerifyDataSubmissionHeaders` |
 | **All DS validation cases** | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` |
 | **One DS validation case** (e.g. TC08) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
-| CRDCDH-4006 Release Notes | `pytest -m CRDC_Auxiliary -k 4006` |
+| Auxiliary CRDCDH-3913 / 4006 / 4027 | `pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027` |
 | CRDCDH-3948 SR TC01–TC04 | `pytest -m CRDC_SubmissionRequests -k 3948` |
 | CRDCDH-3952 Section D date tooltips | `pytest -m CRDC_SubmissionRequests -k 3952` |
 | TC18 file only | `pytest tests/AuxiliaryTests/test_TC18_LoginAllRolesAndSwitchUser.py` |
