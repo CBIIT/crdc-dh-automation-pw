@@ -402,7 +402,7 @@ Run selections containing PBAC **serially**, including Smoke and Regression; do 
 
 **Upload CLI cases** (`CRDCDH-1405 TC101` in smoke, `CRDCDH-697 TC13` in `CRDC_DataFileUpload`): the test creates a submission, then `upload_files_via_cli(hub, tc_name, "datafile")` (reads the submission id from the page URL, as Katalon does) (`pages/cli_uploader.py`) runs the vendored upload CLI in `tools/crdc-datahub-cli-uploader/`, the same job as Katalon's `CliUploader.uploadFilesViaCli`. It reads the data files straight from `InputFiles/CRDC/MetadataData/<tc>/DataFiles`, copies only the manifest folder's `.tsv`/`.txt` files to the test's temp folder (the CLI writes `<manifest>-final.tsv` there, so `InputFiles` stays clean), and checks the CLI output. A case that expects the CLI to reject files passes `expect_validation_errors=True` and then calls `verify_cli_error_messages(upload, tc_name)` (`utils/cli_verifications.py`), which compares the CLI's upload report errors per file with `<tc>/expected/*.tsv`. Needs `SubmitterApiToken` in your yaml (the test fails, not skips, without it), Python 3.13 or newer, and network access: each run does `pip install -r tools/crdc-datahub-cli-uploader/requirements.txt` first, as Katalon does. `CRDC_CLI_RETRIES`, `CRDC_CLI_OVERWRITE` and `CRDC_CLI_DRYRUN` are optional yaml keys.
 
-**Data validation** cases (one `TC*.tsv` per case, a Steps table plus `# role` / `# enabled` settings lines, under `tests/DataValidation/`; `.xlsx` workbooks also load): collected when `excel_ds_validation.enabled` is true (default in profile examples). See [excel-ds-validation.md](excel-ds-validation.md). After validate, **699 / ICDC / CTDC** cases run `verify_error_details` then `verify_validation_results` (686-Partial is table-only). The marker is still named `CRDC_DataValidation_Excel`. DS create uses 25-char `auto-test_yyyyMMdd_HHxxxx` names (Hub max length; hex in the time segment for parallel `-n 4`). Run all: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -n 4`; one case: add `-k TC08` (drop `-n` for a single case). GC metadata VR (e.g. TC08 invalid integer) lives here only—not under `tests/DataSubmissions/`.
+**Data validation** cases (one `TC*.tsv` per case, a Steps table plus `# role` / `# enabled` settings lines, under `tests/DataValidation/`; `.xlsx` workbooks also load): collected when `excel_ds_validation.enabled` is true (default in profile examples). See [excel-ds-validation.md](excel-ds-validation.md). After validate, **699 / ICDC / CTDC** cases run `verify_error_details` then `verify_validation_results` (686-Partial is table-only). The marker is still named `CRDC_DataValidation_Excel`. DS create uses 25-char `auto-test_yyyyMMdd_HHxxxx` names (Hub max length; hex in the time segment for parallel `-n 4`). Run all: `pytest tests/DataValidation -m CRDC_DataValidation_Excel`; one case: add `-k TC08`. GC metadata VR (e.g. TC08 invalid integer) lives here only—not under `tests/DataSubmissions/`.
 
 ---
 
@@ -503,7 +503,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 
 ### Local test-runner UI
 
-Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. Smoke and PBAC run EnableAll first (Smoke also restores after). PBAC and Smoke stay serial. Data Validation runs with four workers (`-n 4`). Windows does not need Git Bash.
+Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. Smoke and PBAC run EnableAll first (Smoke also restores after). PBAC and Smoke stay serial. Windows does not need Git Bash.
 
 ```bash
 pip install -e ".[ui]"
@@ -539,7 +539,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | Katalon Data Validation suite | `pytest -m CRDC_DataValidation` |
 | TC08 invalid integer (GC metadata VR) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
 | TC01 DS summary headers (CRDCDH-697) | `pytest -m CRDC_Smoke -k VerifyDataSubmissionHeaders` |
-| **All DS validation cases** | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -n 4` |
+| **All DS validation cases** | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` |
 | **One DS validation case** (e.g. TC08) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
 | Auxiliary CRDCDH-3913 / 4006 / 4027 | `pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027` |
 | CRDCDH-3948 SR TC01–TC04 | `pytest -m CRDC_SubmissionRequests -k 3948` |

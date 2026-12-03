@@ -76,10 +76,7 @@ def _build_cmd(suite_key: str, headed: bool) -> list[str]:
         "datafileupload": ["-m", "CRDC_DataFileUpload"],
         "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
     }
-    # Data Validation uses unique submission names; four workers is safe. Other
-    # Hub suites stay serial (PBAC writes shared permissions).
-    workers = "4" if suite_key == "dataval" else "0"
-    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", workers, "--tracing=off"]
+    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", "0", "--tracing=off"]
     if headed:
         cmd.append("--headed")
     return cmd
