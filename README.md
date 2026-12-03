@@ -93,7 +93,7 @@ config/          # *.yaml.example committed; dev.yaml / qa.yaml / qa2.yaml gitig
 locators/CRDC/   # YAML object repository (Katalon paths preserved)
 src/crdc_pw/     # loader, config, auth, hub, pages, utils
 tests/unit/      # no browser
-tests/AuxiliaryTests/  # live Hub cases (Katalon area folders, without a CRDC/ prefix)
+tests/AuxiliaryTests/  # numbered TCs at this level; CRDCDH-3913/, CRDCDH-4006/, CRDCDH-4027/ ticket folders
 tests/Pbac/      # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ ticket folders (Katalon layout)
 tests/SuiteSetup/  # EnableAllPermissions (CRDC_PBAC restore, Master)
 tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)

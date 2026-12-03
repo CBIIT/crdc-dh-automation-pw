@@ -11,7 +11,7 @@ Statements marked "not verified" were not checked on a live Hub.
 
 ## Phase 2 and 3 status (same branch)
 
-`tests/AuxiliaryTests/test_TC_CRDCDH-4027_SdmCreateAndValidate.py` (Submitter, one test, replaces the Create dialog file) creates an SDM metadata-only submission on QA.
+`tests/AuxiliaryTests/CRDCDH-4027/test_TC_CRDCDH-4027_SdmCreateAndValidate.py` (Submitter, one test, replaces the Create dialog file) creates an SDM metadata-only submission on QA.
 Live findings on QA, 24 Nov 2026:
 
 - **Create works.** The header shows Data Commons `SDM` and step 1 reads "SDM Data Model: v0.0.3" (shown in capitals, the element text is mixed case). Both are asserted.
@@ -28,7 +28,7 @@ Live findings on QA, 24 Nov 2026:
 
 ## Phase 4 status (Data Explorer, same branch)
 
-`tests/AuxiliaryTests/test_TC_CRDCDH-4027_SdmDataExplorer.py` (Submitter) checks Jira result 7: the Data Commons filter offers SDM, filtering by it lists only rows with SDM in the Data Commons column,
+`tests/AuxiliaryTests/CRDCDH-4027/test_TC_CRDCDH-4027_SdmDataExplorer.py` (Submitter) checks Jira result 7: the Data Commons filter offers SDM, filtering by it lists only rows with SDM in the Data Commons column,
 and the released seed study is among them. It is **skipped** while `RUN_SDM_DATA_EXPLORER_TEST = False`, with the reason in the report, because:
 
 - The filter lists only data commons with released study data. On QA on 24 Nov 2026 it offers `CTDC` and `GC`, not `SDM`.
@@ -40,7 +40,7 @@ checked live with `GC`. One bug found that way: reading the filter before the ta
 
 ## Phase 1 status (implemented on branch `feat/crdcdh-4027-sdm-integration`)
 
-Phase 1 (read-only checks) is in `tests/AuxiliaryTests/test_TC_CRDCDH-4027_SdmIntegration.py`, marker `CRDC_Auxiliary`. Phases 2 to 4 below are still to do.
+Phase 1 (read-only checks) is in `tests/AuxiliaryTests/CRDCDH-4027/test_TC_CRDCDH-4027_SdmIntegration.py`, marker `CRDC_Auxiliary`. Phases 2 to 4 below are still to do.
 The sections further down that mention a PDF export with an `SDM_` prefix are superseded by what was found on the live Hub:
 
 - **Downloads.** Model Navigator has an "Available Downloads" menu, not a single PDF button. SDM files are `SDM_Dictionary_{All|Required}_v?0.0.3.{pdf|json|tsv}`,
@@ -160,11 +160,11 @@ Missing:
 
 ## 4. Proposed test layout
 
-Follow the CRDCDH-4006 precedent (an Xray test of a story, no Katalon equivalent): one module under `tests/AuxiliaryTests/`, marker `CRDC_Auxiliary`.
+Follow the CRDCDH-4006 precedent (an Xray test of a story, no Katalon equivalent): modules under `tests/AuxiliaryTests/CRDCDH-4027/`, marker `CRDC_Auxiliary`.
 Do not add `CRDC_Smoke` until the team decides it belongs.
 
 ```
-tests/AuxiliaryTests/test_TC_CRDCDH-4027_SdmIntegration.py
+tests/AuxiliaryTests/CRDCDH-4027/test_TC_CRDCDH-4027_SdmIntegration.py
     test_TC_CRDCDH_4027_SdmInModelNavigator          Admin      Jira results 1 (menu part), 2, 8, 9
     test_TC_CRDCDH_4027_SdmCreateAndValidate         Submitter  Jira results 1 (dialog part), 3, 4, 5, 6, 9, 10
     test_TC_CRDCDH_4027_SdmInDataExplorer            Submitter  Jira results 7, 9
@@ -335,7 +335,7 @@ Select the option the way `DataSubmissionsListPage._select_list_option` does (in
 
 ### Step 8 — The test module
 
-`tests/AuxiliaryTests/test_TC_CRDCDH-4027_SdmIntegration.py`. Module docstring with a Flow list, numbered step comments, a PASS log line at the end (as CRDCDH-4006 does).
+`tests/AuxiliaryTests/CRDCDH-4027/test_TC_CRDCDH-4027_SdmIntegration.py`. Module docstring with a Flow list, numbered step comments, a PASS log line at the end (as CRDCDH-4006 does).
 
 ```python
 """Xray CRDCDH-4027 - Integrate CRDC Submission Model (SDM) into Data Hub (story CRDCDH-3921).
@@ -473,14 +473,14 @@ the module docstring. The test fails with "seed missing" when it is absent, it d
 ### Step 10 — Run and review
 
 ```bash
-pytest tests/AuxiliaryTests -m CRDC_Auxiliary -k CRDCDH_4027 --headed        # QA (default)
-CRDC_PROFILE=qa2 pytest tests/AuxiliaryTests -m CRDC_Auxiliary -k CRDCDH_4027
+pytest tests/AuxiliaryTests/CRDCDH-4027 --headed        # QA (default)
+CRDC_PROFILE=qa2 pytest tests/AuxiliaryTests/CRDCDH-4027
 ruff check src tests && mypy
 pytest tests/unit -m unit
 ```
 
 Run three times on QA and once on QA2 before treating it as stable. Likely flake points: the Model Navigator menu opening, the PDF download, the validation wait.
-SDM tests live under `tests/AuxiliaryTests/` with marker `CRDC_Auxiliary` (not linked in Katalon `CRDC_Auxiliary.ts`).
+SDM tests live under `tests/AuxiliaryTests/CRDCDH-4027/` with marker `CRDC_Auxiliary` (not linked in Katalon `CRDC_Auxiliary.ts`).
 
 ## 6. Open questions for the story owner
 
@@ -500,4 +500,4 @@ SDM tests live under `tests/AuxiliaryTests/` with marker `CRDC_Auxiliary` (not l
 - Pages read the UI; tests (and `utils/model_content.py`) hold expected values.
 - `utils/model_content.py` has unit tests in `tests/unit/`.
 - `SDM` mapping sheet and `CRDCDH-4027` metadata folder are committed. No credentials, `auth/**` or `config/qa.yaml` committed.
-- SDM tests live under `tests/AuxiliaryTests/`. Xray CRDCDH-4027 marked automated once the tests are stable.
+- SDM tests live under `tests/AuxiliaryTests/CRDCDH-4027/`. Xray CRDCDH-4027 marked automated once the tests are stable.
