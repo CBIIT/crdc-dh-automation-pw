@@ -60,6 +60,7 @@
     .status-dot.running { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
     .status-dot.passed { background: var(--green); }
     .status-dot.failed { background: var(--red); }
+    .status-dot.stopped { background: var(--yellow); }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
     .status-right { margin-left: auto; }
     #elapsed-badge { font-size: 12px; font-family: var(--mono); color: var(--text-dim); display: none; }
@@ -68,6 +69,7 @@
     #progress-fill.indeterminate { width: 35%; animation: indeterminate 1.6s ease-in-out infinite; }
     #progress-fill.passed { background: var(--green); width: 100%; }
     #progress-fill.failed { background: var(--red); width: 100%; }
+    #progress-fill.stopped { background: var(--yellow); width: 100%; }
     @keyframes indeterminate { 0% { transform: translateX(-130%); } 60%, 100% { transform: translateX(320%); } }
     .log-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -147,7 +149,7 @@
   const progressFill = document.getElementById('progress-fill');
   const logOutput = document.getElementById('log-output');
   const lineCount = document.getElementById('line-count');
-  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true;
+  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true, streamRetrying = false;
   const SUITE_LABELS = {
     unit: 'Unit',
     smoke: 'Smoke',
@@ -201,14 +203,22 @@
     progressFill.style.width = '';
     startElapsedTimer();
   }
+  function isStoppedExit(code) {
+    if (typeof code !== 'number') return false;
+    if (code < 0) return true;
+    if (code === 143 || code === 137) return true;
+    return false;
+  }
   function setDone(exitCode) {
     currentRunId = null;
     const passed = exitCode === 0;
-    statusDot.className = passed ? 'status-dot passed' : 'status-dot failed';
-    statusText.textContent = passed ? 'Passed' : 'Failed';
+    const stopped = !passed && isStoppedExit(exitCode);
+    const kind = passed ? 'passed' : (stopped ? 'stopped' : 'failed');
+    statusDot.className = 'status-dot ' + kind;
+    statusText.textContent = passed ? 'Passed' : (stopped ? 'Stopped' : 'Failed');
     statusDetail.textContent = 'Exit code ' + exitCode;
     setControlsDisabled(false);
-    progressFill.className = passed ? 'passed' : 'failed';
+    progressFill.className = kind;
     stopElapsedTimer();
   }
   function setIdle() {
@@ -244,20 +254,44 @@
     openStream(data.run_id);
   }
   function openStream(runId) {
-    if (eventSource) eventSource.close();
+    if (eventSource) { eventSource.close(); eventSource = null; }
     eventSource = new EventSource('/stream/' + runId);
     eventSource.addEventListener('log', (e) => { appendLine(JSON.parse(e.data).line); });
     eventSource.addEventListener('done', (e) => {
+      if (eventSource) { eventSource.close(); eventSource = null; }
       const payload = JSON.parse(e.data);
-      eventSource.close();
-      eventSource = null;
       setDone(payload.exit_code == null ? 1 : payload.exit_code);
     });
     eventSource.onerror = () => {
       if (eventSource) { eventSource.close(); eventSource = null; }
+      recoverStream();
+    };
+  }
+  async function recoverStream() {
+    if (streamRetrying || !currentRunId) return;
+    streamRetrying = true;
+    try {
+      const res = await fetch('/status');
+      const data = await res.json();
+      if (!currentRunId) return;
+      if (data.status === 'running' && data.run_id) {
+        currentRunId = data.run_id;
+        appendLine('[Reconnecting…]');
+        openStream(data.run_id);
+        return;
+      }
+      if (data.status === 'done') {
+        setDone(data.exit_code == null ? 1 : data.exit_code);
+        return;
+      }
       appendLine('[Connection lost]');
       setIdle();
-    };
+    } catch {
+      appendLine('[Connection lost]');
+      setIdle();
+    } finally {
+      streamRetrying = false;
+    }
   }
   async function stopRun() {
     if (currentRunId) await fetch('/stop/' + currentRunId, { method: 'POST' });

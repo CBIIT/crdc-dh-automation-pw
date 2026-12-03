@@ -54,8 +54,9 @@ def _wait_for_server(url: str, timeout: float = 20.0) -> bool:
 def _stop_active_run(url: str, timeout: float = 20.0) -> None:
     """Ask Flask to stop pytest before the launcher kills the server.
 
-    Test processes are started in their own session, so terminating Flask
-    alone leaves them running against shared Hub accounts.
+    Flask and pytest each run in their own session, so closing the terminal
+    only signals the launcher. This POST still reaches Flask and stops the
+    test process group.
     """
     try:
         with urllib.request.urlopen(f"{url}/status", timeout=2) as resp:
@@ -112,7 +113,17 @@ def main() -> None:
         "--with-threads",
     ]
     print(f"Starting CRDC Data Hub Test Runner on {url} …")
-    server = subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=sys.stdout, stderr=sys.stderr)
+    popen_kwargs: dict = {
+        "cwd": str(PROJECT_ROOT),
+        "env": env,
+        "stdout": sys.stdout,
+        "stderr": sys.stderr,
+    }
+    if sys.platform == "win32":
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        popen_kwargs["start_new_session"] = True
+    server = subprocess.Popen(cmd, **popen_kwargs)
 
     def _shutdown(signum=None, frame=None):
         print("\nShutting down…")
@@ -127,6 +138,10 @@ def main() -> None:
     signal.signal(signal.SIGINT, _shutdown)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _shutdown)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, _shutdown)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, _shutdown)
 
     if _wait_for_server(url):
         print(f"Server ready → opening {url}")
