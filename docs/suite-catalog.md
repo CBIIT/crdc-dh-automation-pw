@@ -10,7 +10,7 @@ From Cursor, prefix live runs with `env -u PLAYWRIGHT_BROWSERS_PATH` so Chromium
 env -u PLAYWRIGHT_BROWSERS_PATH .venv/bin/python -m pytest --collect-only -q -m CRDC_Auxiliary
 ```
 
-CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md).
+CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh <marker>` — see [ci/README.md](../ci/README.md). Local UI (pick profile + suite, live log): `pip install -e ".[ui]"` then `python launcher.py`.
 
 ---
 
