@@ -62,7 +62,7 @@ Live Hub tests use the same suite names as Katalon (`CRDC_Auxiliary`, `CRDC_PBAC
 - **Auxiliary TC11** and **PBAC TC16/TC17** need `MongoUri` and `MongoDatabase` in that yaml (copy `G_MongoUri` / `G_MongoDatabase` from the Katalon profile; DocumentDB is reachable only on the NIH network / VPN). They **skip** when they are empty so the rest of Auxiliary / PBAC still runs.
 - **Data Explorer TC201** needs the `automation_CompletedStudy` study seeded on the environment.
 - `ci/run_suite.sh <marker>` runs a suite the way CI does (EnableAll before and after); see [ci/README.md](ci/README.md).
-- **Local UI:** `pip install -e ".[ui]"` then `python launcher.py` (or double-click `launcher.command` / `launcher.bat`). Pick Dev/QA/QA2 and a suite; Smoke and PBAC run EnableAll first (and restore after Smoke). Needs `config/<profile>.yaml`. PBAC/Smoke stay serial. Windows does not need Git Bash.
+- **Local UI:** `pip install -e ".[ui]"` then `python launcher.py` (or double-click `launcher.command` / `launcher.bat`). Pick Dev/QA/QA2 and a suite; Smoke and PBAC run EnableAll first (and restore after Smoke). Needs `config/<profile>.yaml`. PBAC/Smoke stay serial. Data Validation uses four workers (`-n 4`). Windows does not need Git Bash.
 
 ```bash
 pytest -m CRDC_Auxiliary
@@ -75,7 +75,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 Data validation cases (one `TC*.tsv` per case under `tests/DataValidation/`; see [docs/excel-ds-validation.md](docs/excel-ds-validation.md)):
 
 ```bash
-pytest tests/DataValidation -m CRDC_DataValidation_Excel
+pytest tests/DataValidation -m CRDC_DataValidation_Excel -n 4
 pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08
 ```
 

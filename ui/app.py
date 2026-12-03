@@ -29,6 +29,7 @@ SUITE_KEYS = (
     "pbac",
     "sr",
     "dsflow",
+    "datafileupload",
     "dataval",
 )
 
@@ -72,9 +73,13 @@ def _build_cmd(suite_key: str, headed: bool) -> list[str]:
         "auxiliary": ["-m", "CRDC_Auxiliary"],
         "sr": ["-m", "CRDC_SubmissionRequests"],
         "dsflow": ["-m", "CRDC_DSFlow"],
+        "datafileupload": ["-m", "CRDC_DataFileUpload"],
         "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
     }
-    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", "0", "--tracing=off"]
+    # Data Validation uses unique submission names; four workers is safe. Other
+    # Hub suites stay serial (PBAC writes shared permissions).
+    workers = "4" if suite_key == "dataval" else "0"
+    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", workers, "--tracing=off"]
     if headed:
         cmd.append("--headed")
     return cmd

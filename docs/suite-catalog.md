@@ -26,7 +26,7 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | `CRDC_DSFlow` | `pytest -m CRDC_DSFlow` | optional |
 | `CRDC_DataFileUpload` | `pytest -m CRDC_DataFileUpload` | optional |
 | `CRDC_DataValidation` | `pytest -m CRDC_DataValidation` | optional |
-| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | `-n` ok |
+| `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -n 4` | no (`-n 4`; UI too) |
 | `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
 | `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
 
@@ -160,7 +160,7 @@ pytest -m CRDC_DataFileUpload
 Excel/TSV runner: both Excel markers. Also **887, 2864, 1051** carry `CRDC_DataValidation` without the `_Excel` marker.
 
 ```bash
-pytest tests/DataValidation -m CRDC_DataValidation_Excel
+pytest tests/DataValidation -m CRDC_DataValidation_Excel -n 4
 pytest -m CRDC_DataValidation
 ```
 
