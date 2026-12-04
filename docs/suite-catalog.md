@@ -133,7 +133,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`.
+`tests/DataSubmissions/GC/`. Data File Upload is 1 of 13 Katalon cases today (TC13); TC101 is ported but not on this marker yet. Port plan: [data-file-upload-port.md](data-file-upload-port.md).
 
 ```bash
 pytest -m CRDC_DSFlow
