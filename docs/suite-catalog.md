@@ -135,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is 2 of 13 Katalon cases today (TC13, TC101). Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is 4 of 13 Katalon cases today (TC11, TC12, TC13, TC101). Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -145,7 +145,9 @@ pytest -m CRDC_DataFileUpload
 | File | Markers |
 |---|---|
 | `CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py` | Smoke, DSFlow |
+| `CRDCDH-675/test_TC11_CRDCDH-675_VerifyDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | DataFileUpload, Regression (CLI errors) |
+| `CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-1163/test_TC16_…DCPValidationAfterSubmissionSubmittedMetadata.py` | Smoke, DSFlow |
 | `CRDCDH-1051/test_TC25_…VerifyDcpCrossValidation.py` | Smoke, DSFlow, DataValidation |
 | `CRDCDH-514/test_TC06_…VerifyFullDataSubmissionHistory.py` | Smoke, DSFlow |
@@ -201,7 +203,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 697 TC13, 1405 TC101.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101.
 
 ```bash
 pytest -m CRDC_Regression
