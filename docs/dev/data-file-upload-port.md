@@ -46,8 +46,16 @@ Katalon also calls `ValidationReport.generateValidationReport` on several 1405/3
 | TC102 data files | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIDataFiles.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 + Data File 3 Uploaded; Mongo `dataRecords` count > 0 (skip count if URI empty). |
 | TC102 metadata | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIMetadata.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 Uploaded; same Mongo skip/assert. |
 | TC107 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC107_CRDCDH-1405_UploadActivitiesBatchErrorsGC.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. UI folder upload; Metadata 1 Failed; Upload Errors modal vs expected TSV. |
+| TC100 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC100_CRDCDH-1405_CLIInvalidFileIdFormatGC.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI invalid `file_id`; expected TSV; Mongo `dataRecords` count 0 (skip count if URI empty). |
+| TC30 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC30_CRDCDH-3027_CLIMissingArchiveManifest.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. `omit_archive_manifest`; expected TSV. |
+| TC31 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC31_CRDCDH-3027_CLIBadArchiveManifestMd5.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI zip + archive manifest md5 mismatch. |
+| TC32 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC32_CRDCDH-3027_CLIBadArchiveManifestFileSize.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Archive-manifest file size mismatch. |
+| TC33 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC33_CRDCDH-3027_CLIArchiveManifestWrongColumns.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Wrong archive-manifest columns. |
+| TC34 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC34_CRDCDH-3027_CLIArchiveManifestMissingColumn.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Missing archive-manifest column. |
+| TC29 | `tests/DataSubmissions/GC/CRDCDH-3027/test_TC29_CRDCDH-3027_VerifyZipDataFileUploadViaCLI.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Zip happy path; Metadata 4 + Data File 11 Uploaded; `verify_final_manifest`. Katalon was NotCompatibleOnJenkins only. |
+| TC28 | `tests/DataSubmissions/GC/CRDCDH-2765/test_TC28_CRDCDH-2765_VerifyUnicodeDataFileUploadViaCLI.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Unicode filenames + zip; Metadata 4 + Data File 11 Uploaded. Katalon was NotCompatibleOnJenkins only. |
 
-The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, both TC102, and TC107 until the other files carry the marker.
+The local UI Data File Upload dropdown collects all 15 cases (Katalon DFU 13 plus TC28/TC29).
 
 **Helpers already in this repo (prefer these; do not reimplement CLI/Excel logic):**
 
@@ -67,7 +75,7 @@ The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, both TC
 
 ## Waves
 
-Waves 1, 2, 4, and 5 are done. Wave 3 (CLI error oracles) is next. Ticket-prefixed folder names below as `tc_name`.
+Waves 1–5 are done. Ticket-prefixed folder names below as `tc_name`.
 
 ### Wave 1 — Suite membership and inputs (done)
 
@@ -84,14 +92,13 @@ Same shape as TC101: Submitter fixture, create `New` / `both` or metadata-only, 
 
 Needs `SubmitterApiToken` and Python 3.13+ (fail, do not skip, if the token is empty — same as TC13/TC101).
 
-### Wave 3 — CLI error oracles (TC100, TC30–TC34)
+### Wave 3 — CLI error oracles (TC100, TC30–TC34) (done)
 
-Same pattern as TC13: `expect_validation_errors=True`, then `verify_cli_error_messages`. TC30 also `omit_archive_manifest=True` (already supported).
+Same pattern as TC13: `expect_validation_errors=True`, then `verify_cli_error_messages`. Test folder `CRDCDH-3027` (ticket), not Katalon’s `-Partial`.
 
-- Put tests under `tests/DataSubmissions/GC/CRDCDH-1405/` and `…/CRDCDH-3027/` (or `CRDCDH-3027-Partial` to match Katalon).
-- Markers: `CRDC_DataFileUpload` and `CRDC_Regression` if the Katalon case is also on Regression (697 TC13 is; check each 1405/3027 link). TC32 is DataFileUpload + `CRDC_NotCompatibleOnJenkins` (not Regression).
-- Expected TSVs live under `InputFiles/CRDC/MetadataData/<tc>/expected/`.
-- TC100 Mongo count 0: use `Mongo.count_data_records` from Wave 4. Skip **only** that assert when `MongoUri` is empty (CLI error oracle still runs).
+- **TC100:** `CRDCDH-1405_TC100`; Mongo `dataRecords` count 0 (skip **only** that assert when `MongoUri` is empty). Playwright sets `expect_validation_errors=True` so the CLI success check does not fail before the error oracle (Katalon omitted the options map).
+- **TC30:** `omit_archive_manifest=True`.
+- **TC31–TC34:** DataFileUpload + Regression (TC32 was Katalon NotCompatibleOnJenkins; the Playwright CLI runner does not need that split).
 
 ### Wave 4 — Upload Activities + Mongo (both TC102 scripts) (done)
 
@@ -102,11 +109,19 @@ Two pytest files (Katalon reused the TC102 number):
 
 After CLI: reload, `wait_for_upload_activities_no_uploading`, then Upload Activities counts from Katalon (data files: Metadata 1 + Data File 3; metadata: Metadata 1).
 
-Mongo: `Mongo.count_data_records(submission_id)` counts `dataRecords` by `submissionID`. Skip **only** that assert when `MongoUri` is empty (CLI + Upload Activities still run). If URI is set, a connect/query failure is a fail. TC100 count 0 waits until Wave 3 ports that file.
+Mongo: `Mongo.count_data_records(submission_id)` counts `dataRecords` by `submissionID`. Skip **only** that assert when `MongoUri` is empty (CLI + Upload Activities still run). If URI is set, a connect/query failure is a fail.
 
 ### Wave 5 — UI Upload Errors (TC107) (done)
 
 Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `detail.upload_folder("CRDCDH-1405_TC107")`, Failed Metadata batch of 1, `verify_upload_errors_modal`.
+
+### NotCompatibleOnJenkins CLI (TC28, TC29, TC32 markers) (done)
+
+Katalon kept zip/unicode CLI off Jenkins. Playwright uses Python 3.13+, so those cases sit on `CRDC_DataFileUpload` + `CRDC_Regression`. `CRDC_NotCompatibleOnJenkins` stays in pytest.ini with no tests.
+
+- **TC29:** `CRDCDH-3027_TC29` (Katalon folder `TC29`); Metadata 4 + Data File 11; `verify_final_manifest` (no second upload).
+- **TC28:** `CRDCDH-2765_TC28` (Katalon folder `TC28`); same batch counts; no final-manifest keyword.
+- **TC32:** same as TC31/TC33/TC34 (Regression, not NotCompatible).
 
 ---
 
@@ -125,7 +140,6 @@ Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `de
 
 | Item | Why |
 |---|---|
-| CRDCDH-3027 TC29 zip happy path | Katalon `CRDC_NotCompatibleOnJenkins`, not DataFileUpload |
 | ICDC/CTDC 1405/697 CLI cases | Other Katalon suites (`CRDC_ICDCSuite`, `CRDC_CTDCSuite`) |
 | Rest of DSFlow (delete, Data View, cross-val TC26/27/40, TC17, Data Explorer Mongo TC202) | Next DS slice after this suite is green |
 | Submission Request remainder | Separate suite |
@@ -134,7 +148,7 @@ Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `de
 
 ## Done when
 
-- `pytest --collect-only -q -m CRDC_DataFileUpload` lists the 13 cases (TC11, TC12, TC13, TC100, TC101, two TC102, TC107, TC30–TC34). EnableAll is not a collected DataFileUpload test; CI/Katalon run it as suite setup.
+- `pytest --collect-only -q -m CRDC_DataFileUpload` lists the **15** cases (Katalon DFU 13 plus TC28 unicode and TC29 zip). EnableAll is not a collected DataFileUpload test; CI/Katalon run it as suite setup.
 - `pytest -m CRDC_DataFileUpload` on QA matches Katalon for those cases (Mongo asserts skip only when URI empty).
 - [suite-catalog.md](../suite-catalog.md) Data File Upload table lists every file.
 - No secrets, no CLI `-final.tsv`, no leftover `CTDC_PVGap_*` folders in the PR.
