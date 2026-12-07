@@ -2,6 +2,8 @@
 
 Inventory of **live Hub tests in this repo today**, grouped by pytest marker (same names as Katalon `Test Suites/CRDC_*.ts`). A case can sit in more than one suite (TC08 is Auxiliary **and** Smoke).
 
+Katalon suite-by-suite done vs remaining (planning): [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md).
+
 **Source of truth for counts:** `pytest --collect-only -q -m <marker>`. This file is a map; update it when you add or retire a case.
 
 From Cursor, prefix live runs with `env -u PLAYWRIGHT_BROWSERS_PATH` so Chromium is the Playwright install, not Cursor’s. After `source .venv/bin/activate` you can drop `.venv/bin/python -m`.
@@ -133,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is 1 of 13 Katalon cases today (TC13); TC101 is ported but not on this marker yet. Port plan: [data-file-upload-port.md](data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is 1 of 13 Katalon cases today (TC13); TC101 is ported but not on this marker yet. Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
 
 ```bash
 pytest -m CRDC_DSFlow

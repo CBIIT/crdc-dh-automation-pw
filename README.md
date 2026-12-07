@@ -2,7 +2,7 @@
 
 Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserving port of [`crdc-dh-automation`](../crdc-dh-automation) (Katalon / Selenium / Groovy), moved suite by suite. A Katalon suite is retired only after its Playwright version matches it on the same profile.
 
-**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
+**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). Port plans and Katalon gap list: [docs/dev/](docs/dev/). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
 
 ## What is ported
 
@@ -88,7 +88,7 @@ tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)
 tests/DataValidation/    # TSV-defined metadata validation cases (GC|ICDC|CTDC/<ticket>/TC*.tsv)
 tests/SubmissionRequest/ # SR form and list cases by ticket folder
 InputFiles/CRDC/ # PBACPermissions.xlsx, MetadataData/<case>/ upload + expected TSVs
-docs/            # onboarding, validation framework, port plans
+docs/            # onboarding, suite catalog, Excel DS; port plans in docs/dev/
 ui/              # local Flask test-runner (python launcher.py)
 launcher.py      # opens the UI in a browser (also launcher.command / launcher.bat)
 tools/           # crdc-datahub-cli-uploader (used by the CLI case)

@@ -69,7 +69,7 @@ Do not start Wave 2 until Wave 1 inputs exist in this repo (copy from Katalon, n
 - Copy Katalon `InputFiles/CRDC/MetadataData/` folders that this suite needs and that are not already here. PW already has `CRDCDH-697_TC13` and `CRDCDH-1405_TC101`.
 - Keep ticket folder names (`CRDCDH-1405_TC100`, `CRDCDH-3027_TC30`, …). Katalon TC11/TC12 still use `TC11` / `TC12`; either keep those folder names (CLI `tc_name` must match the folder) or rename to `CRDCDH-675_TC11` / `CRDCDH-1228_TC12` and pass that string to `upload_files_via_cli`. One convention per ticket folder; do not mix.
 - Do not commit `manifest-final.tsv`, CLI `tmp/`, or `.DS_Store`.
-- Update [suite-catalog.md](suite-catalog.md) as each file lands.
+- Update [suite-catalog.md](../suite-catalog.md) as each file lands.
 
 ### Wave 2 — Happy-path CLI (TC11, TC12)
 
@@ -133,5 +133,5 @@ Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `de
 
 - `pytest --collect-only -q -m CRDC_DataFileUpload` lists the 13 cases (TC11, TC12, TC13, TC100, TC101, two TC102, TC107, TC30–TC34). EnableAll is not a collected DataFileUpload test; CI/Katalon run it as suite setup.
 - `pytest -m CRDC_DataFileUpload` on QA matches Katalon for those cases (Mongo asserts skip only when URI empty).
-- [suite-catalog.md](suite-catalog.md) Data File Upload table lists every file.
+- [suite-catalog.md](../suite-catalog.md) Data File Upload table lists every file.
 - No secrets, no CLI `-final.tsv`, no leftover `CTDC_PVGap_*` folders in the PR.
