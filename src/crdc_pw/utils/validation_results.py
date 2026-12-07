@@ -392,8 +392,19 @@ def parse_expected_errors_cell(raw: str | None) -> list[str]:
         for separator in _LIST_SEPARATORS:
             inner = inner.replace(separator, marker)
         segments = [segment.strip() for segment in inner.split(marker)]
-        # Separators consumed the quotes between items, so only the list's own first and
-        # last quote are left to remove.
+        # One list item: same as Katalon parseExpectedErrorsToList — unwrap only when the
+        # segment both starts and ends with the same quote. A file_id message like
+        # ["GC_file.tsv:line 2": "CDS-File-001" is not ...] ends with a period, so the
+        # wrapping quotes stay (the UI shows them).
+        if len(segments) == 1:
+            item = segments[0]
+            if (item.startswith("'") and item.endswith("'")) or (
+                item.startswith('"') and item.endswith('"')
+            ):
+                item = item[1:-1].strip()
+            return [item] if item else []
+        # Several items: separators consumed the quotes between them, so only the list's
+        # own first and last quote are left to remove.
         if segments[0][:1] in ("'", '"'):
             segments[0] = segments[0][1:]
         if segments[-1][-1:] in ("'", '"'):
