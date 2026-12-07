@@ -579,7 +579,7 @@ auth/<profile>/<Role>.json
 
 Example: `auth/qa/Admin.json`. That folder is gitignored.
 
-The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, OTP runs once and overwrites the file. Tests do not re-check the header on every case.
+The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, one retry OTPs and overwrites the file. Tests do not re-check the header on every case. Parallel is opt-in and must exclude PBAC (`pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4`).
 
 If login looks “stuck” on an old user or a bad cookie:
 
@@ -612,8 +612,8 @@ CI is **GitHub Actions**, not Jenkins. The workflow is `workflow_dispatch` only 
 
 Because `qa.yaml` is gitignored, a checkout does **not** contain passwords.
 
-- **Unit job:** uses `*.yaml.example` (URLs only). No secrets needed.
-- **Smoke job:** run the workflow by hand and tick `run_smoke`. GitHub Environments named `dev` / `qa` / `qa2` hold the same Katalon secret names (plus `SubmitterApiToken` for the upload CLI). A step runs `python ci/write_profile_yaml.py` to write `config/<profile>.yaml` on the runner, then `bash ci/run_suite.sh CRDC_Smoke` runs EnableAllPermissions (checked, so a skipped setup stops the run), the suite, and a restore, serially with `--tracing=off`, and the job uploads the reports (no traces). `ci/run_suite.sh` is also the command another pipeline should call; see "Running from another pipeline" in `ci/README.md`.
+- **Unit job:** always runs (ruff, mypy, unit tests). Uses `*.yaml.example` (URLs only). No secrets needed.
+- **Smoke job:** run the workflow by hand, tick `run_smoke`, and pick a profile. GitHub Environments named `dev` / `qa` / `qa2` hold the same Katalon secret names (plus `SubmitterApiToken` for the upload CLI). A step runs `python ci/write_profile_yaml.py` to write `config/<profile>.yaml` on the runner, then `bash ci/run_suite.sh CRDC_Smoke` runs EnableAllPermissions (checked, so a skipped setup stops the run), the suite, and a restore, serially with `--tracing=off`, and the job uploads the reports (no traces). `ci/run_suite.sh` is also the command another pipeline should call; see "Running from another pipeline" in `ci/README.md`. Checkout never contains the gitignored yaml files.
 
 Details: [ci/README.md](../ci/README.md).
 
