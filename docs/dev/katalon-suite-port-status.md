@@ -29,7 +29,6 @@ Update this file when a suite is complete or a wave lands.
 | `CRDC_NotCompatibleOnJenkins` | 3 | 0 | Not started | Zip / unicode CLI; not Jenkins-shaped |
 | `CRDC_DebugSuite` | scratch | — | Skip | Not a product suite |
 | `CRDC_Quickrun` | 1 (332 TC02) | 0 | Skip as a suite | TC02 is on SR remainder |
-| `CCDI-Studies Testing` / `Sandbox_Testsuite` | CCDI / Canine | — | Out of scope | Other commons, not Hub |
 
 **Suggested order:** (1) finish Data File Upload, (2) DSFlow remainder, (3) Submission Request remainder, (4) Data Validation remainder, (5) ICDC / CTDC suites, (6) Email, (7) API.
 
@@ -155,15 +154,6 @@ Katalon `CRDC_Regression.ts` is a **union** (SR, API, Auxiliary, most DS, PBAC, 
 | NotCompatibleOnJenkins (3) | 3027 TC29 zip happy-path; TC32 bad archive size (also listed on Data File Upload); 2765 TC28 unicode CLI. |
 
 `CRDC_DebugSuite` is the same 3948 TC03 repeated. `CRDC_Quickrun` is 332 TC02. Neither needs a Playwright suite marker.
-
----
-
-## Out of scope for this repo
-
-- **`CCDI-Studies Testing.ts`** — CCDI study filter cases in the Katalon Commons project.
-- **`Sandbox_Testsuite.ts`** — Canine breed filters.
-
-Hub ICDC/CTDC **data commons** cases stay in `CRDC_ICDCSuite` / `CRDC_CTDCSuite` above.
 
 ---
 
