@@ -32,6 +32,7 @@ from crdc_pw.utils.validation_results import (
     load_expected_upload_errors,
     load_expected_validation_results_tsv,
     load_validation_results_mappings,
+    normalize_quotes,
     unique_severity_issue_type_pairs_from_expected_tsv,
 )
 
@@ -929,14 +930,20 @@ class DataSubmissionDetailPage(BasePage):
             except PlaywrightTimeoutError:
                 log.info("Upload Errors modal did not close cleanly")
         missing, extra = diff_upload_errors(expected, actual)
+        expected_sorted = sorted(normalize_quotes(item).strip() for item in expected)
+        actual_sorted = sorted(normalize_quotes(item).strip() for item in actual)
         log.info("Upload Errors modal: expected %d, actual %d", len(expected), len(actual))
         if missing or extra:
+            log.info("Upload Errors modal: expected but not in modal: %s", missing[:3])
+            log.info("Upload Errors modal: in modal but not expected: %s", extra[:3])
             raise AssertionError(
                 f"Upload Errors modal for {tc_name}: expected {len(expected)} error(s), "
                 f"actual {len(actual)}. Expected but not shown: {missing[:3]}"
                 f"{'...' if len(missing) > 3 else ''}. Shown but not expected: {extra[:3]}"
                 f"{'...' if len(extra) > 3 else ''}"
             )
+        log.info("[Upload Errors Modal] Expected: %s", expected_sorted)
+        log.info("[Upload Errors Modal] Actual: %s", actual_sorted)
 
     def verify_error_details_for_submitted_id(
         self,
