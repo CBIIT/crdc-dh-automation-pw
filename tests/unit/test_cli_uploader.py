@@ -122,6 +122,7 @@ def test_exit_code_and_failure_line_are_reported() -> None:
     "line",
     [
         "Failed to update batch, 1234!",
+        "The batch is updated: 1234 with new status: Failed at 2026-01-01T00:00:00Z",
         "Failed process the manifest and final metadata files, ['manifest-final.tsv'].",
         "Failed to add file id to the pre-manifest, manifest.tsv.",
     ],

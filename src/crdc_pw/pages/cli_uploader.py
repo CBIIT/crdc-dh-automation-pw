@@ -49,10 +49,13 @@ TYPE_DATA_FILE = "data file"
 TYPE_METADATA = "metadata"
 
 # The CLI can exit 0 and still log one of these (Katalon: "treat output as source of truth").
+# "with new status: Failed" is Hub returning Failed on a successful updateBatch; the CLI still
+# prints File uploading completed! / Files failed: 0 for the S3 copy.
 FAILURE_MARKERS = (
     "Failed to upload files",
     "can't get data file config",
     "Failed to update batch",
+    "with new status: Failed",
     "Failed process the manifest",
     "Failed to add file id to the pre-manifest",
 )
