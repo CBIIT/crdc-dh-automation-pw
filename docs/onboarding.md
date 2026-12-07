@@ -503,7 +503,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 
 ### Local test-runner UI
 
-Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. Smoke and PBAC run EnableAll first (Smoke also restores after). PBAC and Smoke stay serial. Windows does not need Git Bash.
+Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. The **Test** dropdown defaults to All (the whole suite); pick a case to run one collected node. Smoke and PBAC run EnableAll first (Smoke also restores after) when Test is All. PBAC and Smoke stay serial. Windows does not need Git Bash.
 
 ```bash
 pip install -e ".[ui]"

@@ -2,6 +2,7 @@
 CRDC Data Hub Test Runner — Flask backend for the local web UI.
 
 POST /run starts a pytest (or EnableAll wrap) subprocess with CRDC_PROFILE set.
+GET /tests?suite= lists collected pytest node ids for the Test dropdown.
 The UI reads Server-Sent Events from /stream/<run_id> for live logs.
 /status exposes coarse state; POST /stop/<run_id> signals the process group.
 """
@@ -33,6 +34,19 @@ SUITE_KEYS = (
     "datafileupload",
     "dataval",
 )
+# Shared by collect-only and run so the dropdown and pytest see the same marker.
+SUITE_PYTEST_ARGS: dict[str, list[str]] = {
+    "unit": ["tests/unit", "-m", "unit"],
+    "smoke": ["-m", "CRDC_Smoke"],
+    "auxiliary": ["-m", "CRDC_Auxiliary"],
+    "pbac": ["-m", "CRDC_PBAC"],
+    "sr": ["-m", "CRDC_SubmissionRequests"],
+    "dsflow": ["-m", "CRDC_DSFlow"],
+    "datafileupload": ["-m", "CRDC_DataFileUpload"],
+    "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
+}
+WRAP_MARKERS = {"smoke": "CRDC_Smoke", "pbac": "CRDC_PBAC"}
+_COLLECT_TIMEOUT_S = 120
 
 app = Flask(__name__)
 
@@ -42,6 +56,7 @@ _state: dict = {
     "exit_code": None,
     "suite": None,
     "env": None,
+    "nodeid": None,
     "started_at": None,
     "finished_at": None,
     "process": None,
@@ -55,31 +70,85 @@ def _profile_yaml(profile: str) -> Path:
     return PROJECT_ROOT / "config" / f"{profile}.yaml"
 
 
-def _build_cmd(suite_key: str, headed: bool) -> list[str]:
+def _normalize_nodeid(raw: object) -> str | None:
+    """Empty means All (the whole suite). A set value is one pytest node id, as a single argv."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ValueError("nodeid must be a string")
+    text = raw.strip()
+    if not text:
+        return None
+    if "\n" in text or "\r" in text:
+        raise ValueError("nodeid must be a single line")
+    if text.startswith("-"):
+        raise ValueError("nodeid must not start with -")
+    if not text.startswith("tests/"):
+        raise ValueError("nodeid must start with tests/")
+    if "::" not in text:
+        raise ValueError("nodeid must include ::")
+    return text
+
+
+def _node_label(nodeid: str) -> str:
+    """Short dropdown text: file basename, function, and [param] if present."""
+    path, _, rest = nodeid.partition("::")
+    name = Path(path).name
+    return f"{name}::{rest}" if rest else name
+
+
+def _parse_collect_output(output: str) -> list[dict[str, str]]:
+    """Turn pytest --collect-only -q stdout into {nodeid, label} rows."""
+    tests: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for line in output.splitlines():
+        text = line.strip()
+        if not text.startswith("tests/") or "::" not in text:
+            continue
+        if text in seen:
+            continue
+        seen.add(text)
+        tests.append({"nodeid": text, "label": _node_label(text)})
+    return tests
+
+
+def _collect_cmd(suite_key: str) -> list[str]:
+    return [sys.executable, "-m", "pytest", *SUITE_PYTEST_ARGS[suite_key], "--collect-only", "-q"]
+
+
+def collect_tests(suite_key: str) -> list[dict[str, str]]:
+    """Collected node ids for one suite key. Pytest exit 5 (none collected) is an empty list."""
+    completed = subprocess.run(
+        _collect_cmd(suite_key),
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=_COLLECT_TIMEOUT_S,
+    )
+    # 0 = collected; 5 = no tests collected. Other codes are collection errors.
+    if completed.returncode not in (0, 5):
+        err = (completed.stderr or completed.stdout or "").strip() or f"exit {completed.returncode}"
+        raise RuntimeError(err.splitlines()[-1][:300])
+    return _parse_collect_output(completed.stdout or "")
+
+
+def _build_cmd(suite_key: str, headed: bool, nodeid: str | None = None) -> list[str]:
+    """Pytest argv for a suite. Smoke/PBAC All uses the EnableAll wrap; a single node does not."""
     py = sys.executable
-    wrap = str(PROJECT_ROOT / "ui" / "run_hub_suite.py")
-    if suite_key == "unit":
-        return [py, "-m", "pytest", "tests/unit", "-m", "unit", "-n", "0"]
-    if suite_key == "smoke":
-        cmd = [py, wrap, "CRDC_Smoke"]
+    if suite_key in WRAP_MARKERS and not nodeid:
+        cmd = [py, str(PROJECT_ROOT / "ui" / "run_hub_suite.py"), WRAP_MARKERS[suite_key]]
         if headed:
             cmd.append("--headed")
         return cmd
-    if suite_key == "pbac":
-        cmd = [py, wrap, "CRDC_PBAC"]
+    cmd = [py, "-m", "pytest", *SUITE_PYTEST_ARGS[suite_key], "-n", "0"]
+    if suite_key != "unit":
+        cmd.append("--tracing=off")
         if headed:
             cmd.append("--headed")
-        return cmd
-    markers = {
-        "auxiliary": ["-m", "CRDC_Auxiliary"],
-        "sr": ["-m", "CRDC_SubmissionRequests"],
-        "dsflow": ["-m", "CRDC_DSFlow"],
-        "datafileupload": ["-m", "CRDC_DataFileUpload"],
-        "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
-    }
-    cmd = [py, "-m", "pytest", *markers[suite_key], "-n", "0", "--tracing=off"]
-    if headed:
-        cmd.append("--headed")
+    if nodeid:
+        cmd.append(nodeid)
     return cmd
 
 
@@ -174,9 +243,24 @@ def status():
             "exit_code": _state["exit_code"],
             "suite": _state["suite"],
             "env": _state["env"],
+            "nodeid": _state["nodeid"],
             "elapsed": elapsed,
             "stage": _state["stage"],
         })
+
+
+@app.route("/tests")
+def tests():
+    suite_key = request.args.get("suite", "unit")
+    if suite_key not in SUITE_KEYS:
+        return jsonify({"error": f"Unknown suite: {suite_key}"}), 400
+    try:
+        items = collect_tests(suite_key)
+    except subprocess.TimeoutExpired:
+        return jsonify({"error": "Timed out collecting tests"}), 504
+    except (OSError, RuntimeError) as exc:
+        return jsonify({"error": str(exc)}), 500
+    return jsonify({"tests": items})
 
 
 @app.route("/run", methods=["POST"])
@@ -189,6 +273,10 @@ def run():
     env_key = body.get("env", "qa")
     suite_key = body.get("suite", "unit")
     headed = bool(body.get("headed"))
+    try:
+        nodeid = _normalize_nodeid(body.get("nodeid"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if env_key not in PROFILES:
         return jsonify({"error": f"Unknown environment: {env_key}"}), 400
@@ -211,7 +299,7 @@ def run():
             return jsonify({"error": "A run is already in progress"}), 409
 
         run_id = str(uuid.uuid4())
-        cmd = _build_cmd(suite_key, headed)
+        cmd = _build_cmd(suite_key, headed, nodeid)
 
         env = os.environ.copy()
         env["CRDC_PROFILE"] = env_key
@@ -229,6 +317,7 @@ def run():
             "exit_code": None,
             "suite": suite_key,
             "env": env_key,
+            "nodeid": nodeid,
             "started_at": time.time(),
             "finished_at": None,
             "process": process,
