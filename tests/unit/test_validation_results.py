@@ -198,7 +198,7 @@ def test_diff_error_details_missing_or_mismatched_issue_fails(
     assert diff_error_details_dialog_issues(expected, actual)
 
 
-# --- Upload Errors modal oracle (887 TC101, 2864 TC102) ---
+# --- Upload Errors modal oracle (887 TC101, 2864 TC102, 1405 TC107) ---
 
 
 def test_parse_expected_errors_cell_plain_quoted_and_list() -> None:
@@ -207,6 +207,16 @@ def test_parse_expected_errors_cell_plain_quoted_and_list() -> None:
     assert parse_expected_errors_cell("['a', 'b']") == ["a", "b"]
     assert parse_expected_errors_cell("['a', \"b c\"]") == ["a", "b c"]
     assert parse_expected_errors_cell("['only']") == ["only"]
+    # TC107: one bracketed message that starts with a quote and ends with a period.
+    assert parse_expected_errors_cell(
+        '"[""GC_file_v11.0.3.tsv:line 2"": ""CDS-File-001"" is not in correct format '
+        'for file ID (property file_id). A correct file ID should look like '
+        '""dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8"".]"'
+    ) == [
+        '"GC_file_v11.0.3.tsv:line 2": "CDS-File-001" is not in correct format '
+        'for file ID (property file_id). A correct file ID should look like '
+        '"dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8".'
+    ]
 
 
 def test_parse_expected_errors_cell_blank_gives_nothing() -> None:
@@ -258,6 +268,14 @@ def test_expected_upload_errors_dir_is_not_the_validation_results_folder() -> No
             4,
             4,
             '"GC_study_v10.0.0.tsv": Column "study_acronym" is required to generate composite ID.',
+        ),
+        (
+            "CRDCDH-1405_TC107",
+            1,
+            3,
+            '"GC_file_v11.0.3.tsv:line 2": "CDS-File-001" is not in correct format for file ID '
+            '(property file_id). A correct file ID should look like '
+            '"dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8".',
         ),
     ],
 )

@@ -45,8 +45,9 @@ Katalon also calls `ValidationReport.generateValidationReport` on several 1405/3
 | TC101 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | `CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Matches Katalon (not DSFlow). |
 | TC102 data files | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIDataFiles.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 + Data File 3 Uploaded; Mongo `dataRecords` count > 0 (skip count if URI empty). |
 | TC102 metadata | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIMetadata.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 Uploaded; same Mongo skip/assert. |
+| TC107 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC107_CRDCDH-1405_UploadActivitiesBatchErrorsGC.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. UI folder upload; Metadata 1 Failed; Upload Errors modal vs expected TSV. |
 
-The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, and both TC102 until the other files carry the marker.
+The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, both TC102, and TC107 until the other files carry the marker.
 
 **Helpers already in this repo (prefer these; do not reimplement CLI/Excel logic):**
 
@@ -66,7 +67,7 @@ The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, and bot
 
 ## Waves
 
-Waves 1, 2, and 4 are done. Wave 3 (CLI error oracles) is next; Wave 5 is UI Upload Errors. Ticket-prefixed folder names below as `tc_name`.
+Waves 1, 2, 4, and 5 are done. Wave 3 (CLI error oracles) is next. Ticket-prefixed folder names below as `tc_name`.
 
 ### Wave 1 — Suite membership and inputs (done)
 
@@ -103,7 +104,7 @@ After CLI: reload, `wait_for_upload_activities_no_uploading`, then Upload Activi
 
 Mongo: `Mongo.count_data_records(submission_id)` counts `dataRecords` by `submissionID`. Skip **only** that assert when `MongoUri` is empty (CLI + Upload Activities still run). If URI is set, a connect/query failure is a fail. TC100 count 0 waits until Wave 3 ports that file.
 
-### Wave 5 — UI Upload Errors (TC107)
+### Wave 5 — UI Upload Errors (TC107) (done)
 
 Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `detail.upload_folder("CRDCDH-1405_TC107")`, Failed Metadata batch of 1, `verify_upload_errors_modal`.
 
