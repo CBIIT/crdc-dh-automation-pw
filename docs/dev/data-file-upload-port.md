@@ -39,10 +39,12 @@ Katalon also calls `ValidationReport.generateValidationReport` on several 1405/3
 
 | Case | File | Marker today | Gap |
 |---|---|---|---|
+| TC11 | `tests/DataSubmissions/GC/CRDCDH-675/test_TC11_CRDCDH-675_VerifyDataFileUploadViaCLI.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI data files; Upload Activities Metadata 1 + Data File 5 Uploaded. |
+| TC12 | `tests/DataSubmissions/GC/CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI metadata; no Upload Activities assert (Katalon has none). |
 | TC13 | `tests/DataSubmissions/GC/CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI errors look red in the local UI log; pytest still passes. |
 | TC101 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | `CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Matches Katalon (not DSFlow). |
 
-The local UI Data File Upload dropdown collects TC13 and TC101 until the other files carry the marker.
+The local UI Data File Upload dropdown collects TC11, TC12, TC13, and TC101 until the other files carry the marker.
 
 **Helpers already in this repo (prefer these; do not reimplement CLI/Excel logic):**
 
@@ -54,6 +56,7 @@ The local UI Data File Upload dropdown collects TC13 and TC101 until the other f
 | Final manifest + deterministic ids | `verify_final_manifest`, `verify_final_manifest_deterministic` |
 | UI folder upload | `DataSubmissionDetailPage.upload_folder` |
 | Upload Activities row | `verify_upload_activities_batch_row` |
+| CLI after-upload wait | `wait_for_upload_activities_no_uploading` (120s; reload first) |
 | Upload Errors modal | `verify_upload_errors_modal` |
 | DocumentDB skip/count | `utils/mongo.py` `skip_if_mongo_unset`, `Mongo.count` — **not** `dataRecords` yet |
 
@@ -61,7 +64,7 @@ The local UI Data File Upload dropdown collects TC13 and TC101 until the other f
 
 ## Waves
 
-Wave 1 is done. Wave 2+ use the ticket-prefixed folder names below as `tc_name`.
+Wave 1 and Wave 2 are done. Wave 3+ use the ticket-prefixed folder names below as `tc_name`.
 
 ### Wave 1 — Suite membership and inputs (done)
 
@@ -69,12 +72,12 @@ Wave 1 is done. Wave 2+ use the ticket-prefixed folder names below as `tc_name`.
 - Input folders copied from Katalon (no `-final.tsv`, no `.DS_Store`). `InputFiles/**/*-final.tsv` is gitignored.
 - Ticket-prefixed names: `CRDCDH-675_TC11` (Katalon `TC11`; `metadata/` renamed to `Metadata/`), `CRDCDH-1228_TC12` (Katalon `TC12`), `CRDCDH-1405_TC100` / `_TC102` / `_TC107`, `CRDCDH-3027_TC30`–`TC34`. Already had `CRDCDH-697_TC13` and `CRDCDH-1405_TC101`.
 
-### Wave 2 — Happy-path CLI (TC11, TC12)
+### Wave 2 — Happy-path CLI (TC11, TC12) (done)
 
-Same shape as TC101: Submitter fixture, create `New` / `both` or metadata-only, `upload_files_via_cli`, refresh if Katalon does. Use `tc_name` `CRDCDH-675_TC11` and `CRDCDH-1228_TC12`.
+Same shape as TC101: Submitter fixture, create `New` / `both` or metadata-only, `upload_files_via_cli`, reload if Katalon does. `tc_name` `CRDCDH-675_TC11` and `CRDCDH-1228_TC12`.
 
-- **TC11:** `datafile`, then `verify_upload_activities_batch_row("Metadata", 1, "Uploaded")` and `("Data File", 5, "Uploaded")`.
-- **TC12:** `metadata`. Katalon does not assert Upload Activities; match that unless a one-line batch check is cheap and still Katalon-intent.
+- **TC11:** `datafile`, reload, `wait_for_upload_activities_no_uploading`, then `verify_upload_activities_batch_row("Metadata", 1, "Uploaded")` and `("Data File", 5, "Uploaded")`.
+- **TC12:** `metadata`. Katalon does not assert Upload Activities; CLI success is the oracle (no delay).
 
 Needs `SubmitterApiToken` and Python 3.13+ (fail, do not skip, if the token is empty — same as TC13/TC101).
 
@@ -93,7 +96,7 @@ Two pytest files (Katalon reused the TC102 number):
 - `test_TC102_CRDCDH-1405_CLIBatchVerificationInUIDataFiles.py`
 - `test_TC102_CRDCDH-1405_CLIBatchVerificationInUIMetadata.py`
 
-After CLI: Upload Activities counts from Katalon (data files: Metadata 1 + Data File 3; metadata: Metadata 1).
+After CLI: reload, `wait_for_upload_activities_no_uploading`, then Upload Activities counts from Katalon (data files: Metadata 1 + Data File 3; metadata: Metadata 1).
 
 Mongo: Katalon `verifyRecordsExistInMongoForSubmission` counts `dataRecords` for the submission id. Add a small helper next to `Mongo.count` (or a dedicated function) that queries `dataRecords` by submission id. **Skip** those asserts when `MongoUri` is empty (`skip_if_mongo_unset`), same as Auxiliary TC11 / PBAC TC16. If URI is set, a connect/query failure is a fail.
 
