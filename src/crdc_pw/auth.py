@@ -336,6 +336,7 @@ def open_signed_in_page(
 
 def switch_user(hub: Hub, role: str) -> None:
     """Katalon switchUser: new context from that role's storage_state (OTP only if missing)."""
+    log.info("Switch user: %s -> %s", hub.role, role)
     browser = hub.page.context.browser
     if browser is None:
         raise RuntimeError("switch_user: page has no browser")
