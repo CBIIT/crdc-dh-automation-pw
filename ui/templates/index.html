@@ -157,7 +157,7 @@
   const progressFill = document.getElementById('progress-fill');
   const logOutput = document.getElementById('log-output');
   const lineCount = document.getElementById('line-count');
-  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true, streamRetrying = false, collecting = false, runningNodeid = '';
+  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true, streamRetrying = false, collecting = false, runningNodeid = '', loadTestsSeq = 0;
   const SUITE_LABELS = {
     unit: 'Unit',
     smoke: 'Smoke',
@@ -237,20 +237,28 @@
     testSelect.value = '';
   }
   async function loadTests() {
+    const seq = ++loadTestsSeq;
+    const suite = suiteSelect.value;
+    const env = envSelect.value;
     collecting = true;
     testSelect.disabled = true;
     resetTestSelect([]);
     try {
-      const res = await fetch('/tests?suite=' + encodeURIComponent(suiteSelect.value));
+      const res = await fetch(
+        '/tests?suite=' + encodeURIComponent(suite) + '&env=' + encodeURIComponent(env)
+      );
       const data = await res.json();
+      if (seq !== loadTestsSeq) return;
       if (!res.ok) {
         alert(data.error || 'Failed to list tests');
         return;
       }
       resetTestSelect(data.tests || []);
     } catch {
+      if (seq !== loadTestsSeq) return;
       alert('Could not list tests for this suite.');
     } finally {
+      if (seq !== loadTestsSeq) return;
       collecting = false;
       testSelect.disabled = btnRun.disabled;
     }
@@ -361,6 +369,7 @@
   btnStop.addEventListener('click', stopRun);
   btnClear.addEventListener('click', clearLog);
   suiteSelect.addEventListener('change', loadTests);
+  envSelect.addEventListener('change', loadTests);
   (async () => {
     try {
       const res = await fetch('/status');
@@ -369,11 +378,11 @@
         currentRunId = data.run_id;
         if (data.env) envSelect.value = data.env;
         if (data.suite) suiteSelect.value = data.suite;
-        await loadTests();
-        if (data.nodeid) testSelect.value = data.nodeid;
         setRunning(data.env || 'qa', data.suite || 'unit', data.nodeid || '');
         openStream(data.run_id);
         appendLine('[Reconnected…]');
+        await loadTests();
+        if (data.nodeid) testSelect.value = data.nodeid;
         return;
       }
     } catch {}

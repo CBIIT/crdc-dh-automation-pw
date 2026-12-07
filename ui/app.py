@@ -2,7 +2,7 @@
 CRDC Data Hub Test Runner — Flask backend for the local web UI.
 
 POST /run starts a pytest (or EnableAll wrap) subprocess with CRDC_PROFILE set.
-GET /tests?suite= lists collected pytest node ids for the Test dropdown.
+GET /tests?suite=&env= lists collected pytest node ids for the Test dropdown.
 The UI reads Server-Sent Events from /stream/<run_id> for live logs.
 /status exposes coarse state; POST /stop/<run_id> signals the process group.
 """
@@ -112,12 +112,42 @@ def _parse_collect_output(output: str) -> list[dict[str, str]]:
     return tests
 
 
+def _marker_only_args(suite_key: str) -> list[str]:
+    """-m <marker> from the suite map, without collection directories.
+
+    pytest unions extra paths, so `pytest tests/unit <nodeid>` would still run the whole folder.
+    """
+    args = SUITE_PYTEST_ARGS[suite_key]
+    out: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == "-m" and i + 1 < len(args):
+            out.extend(["-m", args[i + 1]])
+            i += 2
+            continue
+        i += 1
+    return out
+
+
+def _pytest_select_args(suite_key: str, nodeid: str | None = None) -> list[str]:
+    """Suite collection args, or marker only when running one collected node id."""
+    if nodeid:
+        return _marker_only_args(suite_key)
+    return list(SUITE_PYTEST_ARGS[suite_key])
+
+
 def _collect_cmd(suite_key: str) -> list[str]:
     return [sys.executable, "-m", "pytest", *SUITE_PYTEST_ARGS[suite_key], "--collect-only", "-q"]
 
 
-def collect_tests(suite_key: str) -> list[dict[str, str]]:
-    """Collected node ids for one suite key. Pytest exit 5 (none collected) is an empty list."""
+def collect_tests(suite_key: str, profile: str = "qa") -> list[dict[str, str]]:
+    """Collected node ids for one suite key. Pytest exit 5 (none collected) is an empty list.
+
+    profile is the UI Environment value (dev/qa/qa2) so collection uses that yaml, not the Flask process env.
+    """
+    env = os.environ.copy()
+    env["CRDC_PROFILE"] = profile
+    env["PYTHONUNBUFFERED"] = "1"
     completed = subprocess.run(
         _collect_cmd(suite_key),
         cwd=str(PROJECT_ROOT),
@@ -126,6 +156,7 @@ def collect_tests(suite_key: str) -> list[dict[str, str]]:
         encoding="utf-8",
         errors="replace",
         timeout=_COLLECT_TIMEOUT_S,
+        env=env,
     )
     # 0 = collected; 5 = no tests collected. Other codes are collection errors.
     if completed.returncode not in (0, 5):
@@ -142,7 +173,8 @@ def _build_cmd(suite_key: str, headed: bool, nodeid: str | None = None) -> list[
         if headed:
             cmd.append("--headed")
         return cmd
-    cmd = [py, "-m", "pytest", *SUITE_PYTEST_ARGS[suite_key], "-n", "0"]
+    select = _pytest_select_args(suite_key, nodeid)
+    cmd = [py, "-m", "pytest", *select, "-n", "0"]
     if suite_key != "unit":
         cmd.append("--tracing=off")
         if headed:
@@ -252,10 +284,13 @@ def status():
 @app.route("/tests")
 def tests():
     suite_key = request.args.get("suite", "unit")
+    env_key = request.args.get("env", "qa")
     if suite_key not in SUITE_KEYS:
         return jsonify({"error": f"Unknown suite: {suite_key}"}), 400
+    if env_key not in PROFILES:
+        return jsonify({"error": f"Unknown environment: {env_key}"}), 400
     try:
-        items = collect_tests(suite_key)
+        items = collect_tests(suite_key, env_key)
     except subprocess.TimeoutExpired:
         return jsonify({"error": "Timed out collecting tests"}), 504
     except (OSError, RuntimeError) as exc:

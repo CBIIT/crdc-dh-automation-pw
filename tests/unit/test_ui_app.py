@@ -44,6 +44,16 @@ def test_build_cmd_unit_appends_nodeid() -> None:
     cmd = ui_app._build_cmd("unit", True, nodeid)
     assert cmd[-1] == nodeid
     assert "--headed" not in cmd
+    assert cmd[1:5] == ["-m", "pytest", "-m", "unit"]
+    assert "tests/unit" not in cmd
+
+
+def test_build_cmd_dataval_nodeid_drops_the_suite_directory() -> None:
+    nodeid = "tests/DataValidation/GC/CRDCDH-686-Partial/foo.tsv::TC03[Submitter]"
+    cmd = ui_app._build_cmd("dataval", False, nodeid)
+    assert cmd[-1] == nodeid
+    assert "tests/DataValidation" not in cmd
+    assert cmd[1:5] == ["-m", "pytest", "-m", "CRDC_DataValidation_Excel"]
 
 
 def test_build_cmd_datafileupload_headed_no_wrap() -> None:
@@ -134,17 +144,28 @@ def test_get_tests_unknown_suite_is_400() -> None:
     assert "Unknown suite" in res.get_json()["error"]
 
 
-def test_get_tests_returns_mocked_collect(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        ui_app,
-        "collect_tests",
-        lambda suite: [{"nodeid": _NODE, "label": "file.py::test_x[Submitter]"}],
-    )
+def test_get_tests_unknown_env_is_400() -> None:
     client = ui_app.app.test_client()
-    res = client.get("/tests?suite=datafileupload")
+    res = client.get("/tests?suite=unit&env=prod")
+    assert res.status_code == 400
+    assert "Unknown environment" in res.get_json()["error"]
+
+
+def test_get_tests_returns_mocked_collect(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_collect(suite: str, profile: str = "qa") -> list[dict[str, str]]:
+        seen["suite"] = suite
+        seen["profile"] = profile
+        return [{"nodeid": _NODE, "label": "file.py::test_x[Submitter]"}]
+
+    monkeypatch.setattr(ui_app, "collect_tests", fake_collect)
+    client = ui_app.app.test_client()
+    res = client.get("/tests?suite=datafileupload&env=qa2")
     assert res.status_code == 200
     body = res.get_json()
     assert body["tests"][0]["nodeid"] == _NODE
+    assert seen == {"suite": "datafileupload", "profile": "qa2"}
 
 
 def test_run_rejects_nodeid_that_starts_with_dash() -> None:
