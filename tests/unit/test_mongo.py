@@ -4,7 +4,8 @@ Flow (this file):
   1. skip_if_mongo_unset / Mongo() when URI or database is empty
   2. Fake MongoClient: find_one forwards collection and query, returns a dict or None
   3. Fake MongoClient: count forwards collection and optional filter
-  4. Context manager closes the client on success and when find_one raises
+  4. Fake MongoClient: count_data_records queries dataRecords by submissionID
+  5. Context manager closes the client on success and when find_one raises
 """
 
 from __future__ import annotations
@@ -139,6 +140,21 @@ def test_mongo_count_forwards_filter_and_closes(tmp_path: Path, monkeypatch: pyt
         {"status": "Active"},
         {"role": "Federal Lead"},
     ]
+    client.close.assert_called_once()
+
+
+@pytest.mark.unit
+def test_mongo_count_data_records_filters_by_submission_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path, MongoUri="mongodb://example", MongoDatabase="crdc-datahub")
+    _, client, collection = _patch_client(monkeypatch, count_documents_result=3)
+
+    with Mongo(settings) as mongo:
+        assert mongo.count_data_records("sub-uuid") == 3
+
+    client.__getitem__.return_value.__getitem__.assert_called_with("dataRecords")
+    collection.count_documents.assert_called_once_with({"submissionID": "sub-uuid"})
     client.close.assert_called_once()
 
 

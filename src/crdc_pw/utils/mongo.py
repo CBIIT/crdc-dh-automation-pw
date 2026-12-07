@@ -60,6 +60,10 @@ class Mongo:
         log.info("count(%s) = %s", collection, n)
         return n
 
+    def count_data_records(self, submission_id: str) -> int:
+        """How many dataRecords documents have this submissionID (Katalon verifyRecordsExistInMongoForSubmission)."""
+        return self.count("dataRecords", {"submissionID": submission_id})
+
     def close(self) -> None:
         self._client.close()
 
