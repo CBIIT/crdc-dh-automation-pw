@@ -47,10 +47,22 @@ fixture hub  →  test (scenario + oracles)  →  page object  →  YAML locator
 
 `CRDC_PROFILE=dev|qa|qa2` selects the yaml (default `qa`).
 
+## Suite markers (1:1 with Katalon)
+
+`pytestmark` is the Katalon suite list, not a guess from the folder or a sibling test.
+
+- **Source of truth:** sibling `crdc-dh-automation/Test Suites/CRDC_*.ts` `<testCaseId>` links for that case. Marker names match the file stem (`CRDC_Smoke.ts` → `CRDC_Smoke`).
+- Put **every** suite that links the case (Smoke, DataFileUpload, Regression, …) and **no others**. Do not add `CRDC_DSFlow` because the script lives under Data Submissions. Do not omit Regression because it is a union suite.
+- Check those `.ts` files before setting or copying `pytestmark`. Do not copy markers from a nearby test.
+- **PW-only** cases (no Katalon suite link) are explicit extras: document them and use `CRDC_Auxiliary` unless asked otherwise (TC18, CRDCDH-4006, CRDCDH-4027). `CRDC_DataValidation_Excel` is the TSV runner; it is extra to Katalon `CRDC_DataValidation.ts` membership.
+- EnableAll is suite **setup** (`ci/run_suite.sh` / Katalon suite start), not a collected DataFileUpload / DSFlow test.
+
+Gap list: `docs/dev/katalon-suite-port-status.md`. What collects today: `docs/suite-catalog.md`.
+
 ## Porting a Katalon case
 
 - Keep the **TC name** in the pytest function / module (`test_TC08_ManageStudiesListAndFilter`).
-- Mark the case with the **Katalon suite name(s)** it belongs to (`CRDC_Auxiliary`, `CRDC_PBAC`, `CRDC_Smoke`, …). A case in both Auxiliary and Smoke gets both markers. Do not default every live test to `CRDC_Smoke`. New Hub cases with no Katalon suite yet go in `CRDC_Auxiliary`.
+- Set `pytestmark` from the suite-markers rule above. Do not default every live test to `CRDC_Smoke`.
 - Port **steps and assertions**, not `WebUI.delay`, JS clicks, or stale-element retries.
 - New locators go in **YAML** under `locators/CRDC/`; add a **property** on the page; tests use `expect(studies.container)`. Do not import `CRDC/...` strings in tests.
 - Login / `closeBrowser` / viewport stay in the fixture. The pytest file is the Groovy **after** `loginToCrdcOtp`.

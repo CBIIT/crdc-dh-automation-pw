@@ -40,9 +40,9 @@ Katalon also calls `ValidationReport.generateValidationReport` on several 1405/3
 | Case | File | Marker today | Gap |
 |---|---|---|---|
 | TC13 | `tests/DataSubmissions/GC/CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI errors look red in the local UI log; pytest still passes. |
-| TC101 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | `CRDC_Smoke`, `CRDC_DSFlow` only | Logic done. Add `CRDC_DataFileUpload`. Katalon suite does not put this on Smoke’s other DS markers. |
+| TC101 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | `CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Matches Katalon (not DSFlow). |
 
-The local UI Data File Upload dropdown only collects TC13 until the other files carry the marker.
+The local UI Data File Upload dropdown collects TC13 and TC101 until the other files carry the marker.
 
 **Helpers already in this repo (prefer these; do not reimplement CLI/Excel logic):**
 
@@ -61,19 +61,17 @@ The local UI Data File Upload dropdown only collects TC13 until the other files 
 
 ## Waves
 
-Do not start Wave 2 until Wave 1 inputs exist in this repo (copy from Katalon, no `-final.tsv` in git).
+Wave 1 is done. Wave 2+ use the ticket-prefixed folder names below as `tc_name`.
 
-### Wave 1 — Suite membership and inputs
+### Wave 1 — Suite membership and inputs (done)
 
-- Add `pytest.mark.CRDC_DataFileUpload` to TC101 (keep Smoke / DSFlow).
-- Copy Katalon `InputFiles/CRDC/MetadataData/` folders that this suite needs and that are not already here. PW already has `CRDCDH-697_TC13` and `CRDCDH-1405_TC101`.
-- Keep ticket folder names (`CRDCDH-1405_TC100`, `CRDCDH-3027_TC30`, …). Katalon TC11/TC12 still use `TC11` / `TC12`; either keep those folder names (CLI `tc_name` must match the folder) or rename to `CRDCDH-675_TC11` / `CRDCDH-1228_TC12` and pass that string to `upload_files_via_cli`. One convention per ticket folder; do not mix.
-- Do not commit `manifest-final.tsv`, CLI `tmp/`, or `.DS_Store`.
-- Update [suite-catalog.md](../suite-catalog.md) as each file lands.
+- TC101 has `CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression` (Katalon membership; not DSFlow).
+- Input folders copied from Katalon (no `-final.tsv`, no `.DS_Store`). `InputFiles/**/*-final.tsv` is gitignored.
+- Ticket-prefixed names: `CRDCDH-675_TC11` (Katalon `TC11`; `metadata/` renamed to `Metadata/`), `CRDCDH-1228_TC12` (Katalon `TC12`), `CRDCDH-1405_TC100` / `_TC102` / `_TC107`, `CRDCDH-3027_TC30`–`TC34`. Already had `CRDCDH-697_TC13` and `CRDCDH-1405_TC101`.
 
 ### Wave 2 — Happy-path CLI (TC11, TC12)
 
-Same shape as TC101: Submitter fixture, create `New` / `both` or metadata-only, `upload_files_via_cli`, refresh if Katalon does.
+Same shape as TC101: Submitter fixture, create `New` / `both` or metadata-only, `upload_files_via_cli`, refresh if Katalon does. Use `tc_name` `CRDCDH-675_TC11` and `CRDCDH-1228_TC12`.
 
 - **TC11:** `datafile`, then `verify_upload_activities_batch_row("Metadata", 1, "Uploaded")` and `("Data File", 5, "Uploaded")`.
 - **TC12:** `metadata`. Katalon does not assert Upload Activities; match that unless a one-line batch check is cheap and still Katalon-intent.
@@ -110,7 +108,7 @@ Not CLI. Copy 887/2864: `create_data_submission(..., "metadata only", ...)`, `de
 ## Conventions
 
 - One Groovy script → one pytest file under `tests/DataSubmissions/GC/<ticket>/`. First line of the test module: Katalon test case path.
-- `pytestmark` includes `CRDC_DataFileUpload`. Add `CRDC_Smoke` / `CRDC_DSFlow` / `CRDC_Regression` only when Katalon links that case in those suites (TC101 is already on Smoke).
+- `pytestmark` includes `CRDC_DataFileUpload`. Add `CRDC_Smoke` / `CRDC_DSFlow` / `CRDC_Regression` only when Katalon links that case in those suites (TC101: Smoke, DataFileUpload, Regression — not DSFlow).
 - Fixture `hub` parametrized `Submitter`. Do not paste login.
 - Do not port `generateValidationReport`.
 - CLI work dirs stay temp; InputFiles are read-only (existing `upload_files_via_cli` copies the manifest).

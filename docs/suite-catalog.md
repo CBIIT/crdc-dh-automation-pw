@@ -96,7 +96,7 @@ pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4
 | CRDCDH-1035 TC101 VR export | `tests/DataSubmissions/GC/CRDCDH-1035/test_TC101_CRDCDH-1035_VerifyValidationResultsExportAllRoles.py` | DSFlow |
 | CRDCDH-887 TC101 batch errors | `tests/DataSubmissions/GC/CRDCDH-887/test_TC101_CRDCDH-887_ColumnRequiredBatchErrors.py` | DataValidation, Regression |
 | CRDCDH-2864 TC102 composite id | `tests/DataSubmissions/GC/CRDCDH-2864/test_TC102_CRDCDH-2864_BatchErrorsCompositeIdRequiredProperty.py` | DataValidation, Regression |
-| CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DSFlow |
+| CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DataFileUpload, Regression |
 | CRDCDH-3026 TC201 Data Explorer | `tests/DataSubmissions/GC/CRDCDH-3026/test_TC201_CRDCDH-3026_VerifyDataExplorerMetadataView.py` | DSFlow |
 | CRDCDH-686 TC03 consent code (Excel) | `tests/DataValidation/GC/CRDCDH-686-Partial/TC03_….tsv` | DataValidation_Excel |
 | CRDCDH-699 CTDC TC101 (Excel) | `tests/DataValidation/CTDC/CRDCDH-699-CTDC/TC101_….tsv` | DataValidation_Excel |
@@ -135,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is 1 of 13 Katalon cases today (TC13); TC101 is ported but not on this marker yet. Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is 2 of 13 Katalon cases today (TC13, TC101). Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -152,7 +152,7 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DSFlow |
 | `CRDCDH-887/test_TC101_…ColumnRequiredBatchErrors.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-2864/test_TC102_…BatchErrorsCompositeIdRequiredProperty.py` | Smoke, DataValidation, Regression |
-| `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DSFlow |
+| `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DataFileUpload, Regression |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
 
 ---
@@ -201,7 +201,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 697 TC13.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 697 TC13, 1405 TC101.
 
 ```bash
 pytest -m CRDC_Regression

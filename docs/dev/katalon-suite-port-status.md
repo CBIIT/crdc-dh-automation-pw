@@ -17,7 +17,7 @@ Update this file when a suite is complete or a wave lands.
 | `CRDC_Smoke` | 20 | 20 | **Done** (audited) | Keep dual-run |
 | `CRDC_Auxiliary` | 14 | 14 as 13 files (create+edit combined) | **Done** | Keep dual-run |
 | `CRDC_PBAC` | 19 + EnableAll | 19 + EnableAll | **Done** | Keep dual-run; serial only |
-| `CRDC_DataFileUpload` | 13 | 1 on marker (TC13); TC101 logic exists, wrong marker | **In progress** | [data-file-upload-port.md](data-file-upload-port.md) |
+| `CRDC_DataFileUpload` | 13 | 2 on marker (TC13, TC101); Wave 1 inputs copied | **In progress** | [data-file-upload-port.md](data-file-upload-port.md) Wave 2 |
 | `CRDC_DSFlow` | 15 | 5 | **Partial** | Remainder after Data File Upload |
 | `CRDC_DataValidation` | 27 | ~11 of the Katalon links (Excel + a few pytest files) | **Partial** | TSV gaps, then UI batch / Data View / dbGaP |
 | `CRDC_SubmissionRequests` | 19 | 5 (+ PW-only 3952) | **Partial** | After DSFlow, or in parallel if SR-focused |
@@ -56,13 +56,15 @@ TC01–TC17, CRDCDH-502, CRDCDH-2175, EnableAll last. Serial. TC16/TC17 skip whe
 
 ## In progress / partial
 
-### Data File Upload — 1 / 13 on the marker
+### Data File Upload — 2 / 13 on the marker
+
+Wave 1 inputs are in `InputFiles/CRDC/MetadataData/` (`CRDCDH-675_TC11`, `CRDCDH-1228_TC12`, 1405 TC100/102/107, 3027 TC30–TC34).
 
 | Katalon | PW |
 |---|---|
 | TC13 size/md5 mismatch | Done (`CRDC_DataFileUpload`) |
-| TC101 no file_id final manifest | Logic done; still `CRDC_Smoke` + `CRDC_DSFlow` only |
-| TC11, TC12, TC100, two TC102, TC107, TC30–TC34 | Not ported |
+| TC101 no file_id final manifest | Done (`CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression`) |
+| TC11, TC12, TC100, two TC102, TC107, TC30–TC34 | Not ported (inputs ready) |
 
 Waves, helpers, InputFiles: [data-file-upload-port.md](data-file-upload-port.md).
 
@@ -161,4 +163,4 @@ Katalon `CRDC_Regression.ts` is a **union** (SR, API, Auxiliary, most DS, PBAC, 
 
 1. Parse Katalon `Test Suites/CRDC_*.ts` `<testCaseId>` lists.
 2. Compare to `pytest --collect-only -q -m <marker>` and [suite-catalog.md](../suite-catalog.md).
-3. Move a case from “not ported” to “done” only when it is on the **same marker** as Katalon (TC101 CLI is ported but not on `CRDC_DataFileUpload` yet).
+3. Move a case from “not ported” to “done” only when it is on the **same marker** as Katalon.
