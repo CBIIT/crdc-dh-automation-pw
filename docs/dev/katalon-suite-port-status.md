@@ -1,6 +1,6 @@
 # Katalon suite port status
 
-Planning map of **`crdc-dh-automation` Test Suites** vs this repo. Use it to pick the next slice. File-level “what is collected today”: [suite-catalog.md](../suite-catalog.md). Slice plans: [data-file-upload-port.md](data-file-upload-port.md).
+Planning map of **`crdc-dh-automation` Test Suites** vs this repo. Use it to pick the next slice. File-level “what is collected today”: [suite-catalog.md](../suite-catalog.md).
 
 **Cutover rule:** dual-run a suite on the same profile until it matches Katalon, then retire that Katalon `.ts`. Not a big-bang switch.
 
@@ -54,9 +54,7 @@ TC01–TC17, CRDCDH-502, CRDCDH-2175, EnableAll last. Serial. TC16/TC17 skip whe
 
 ### Data File Upload — 15 on the marker (Katalon 13)
 
-All links in `CRDC_DataFileUpload.ts`, plus Katalon NotCompatibleOnJenkins CLI (3027 TC29 zip, 2765 TC28 unicode). Marker `CRDC_DataFileUpload` + Regression. Mongo asserts on TC100 / TC102 skip when URI is empty.
-
-Waves, helpers, InputFiles: [data-file-upload-port.md](data-file-upload-port.md). Dual-run vs Katalon on QA still required before retiring the Katalon suite.
+All links in `CRDC_DataFileUpload.ts`, plus Katalon NotCompatibleOnJenkins CLI (3027 TC29 zip, 2765 TC28 unicode). Marker `CRDC_DataFileUpload` + Regression. Mongo asserts on TC100 / TC102 skip when URI is empty. Dual-run vs Katalon on QA still required before retiring the Katalon suite. Files: [suite-catalog.md](../suite-catalog.md).
 
 ---
 

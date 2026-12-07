@@ -135,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip). Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
 
 ```bash
 pytest -m CRDC_DSFlow
