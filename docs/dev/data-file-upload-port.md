@@ -43,8 +43,10 @@ Katalon also calls `ValidationReport.generateValidationReport` on several 1405/3
 | TC12 | `tests/DataSubmissions/GC/CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI metadata; no Upload Activities assert (Katalon has none). |
 | TC13 | `tests/DataSubmissions/GC/CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. CLI errors look red in the local UI log; pytest still passes. |
 | TC101 | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | `CRDC_Smoke`, `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Matches Katalon (not DSFlow). |
+| TC102 data files | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIDataFiles.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 + Data File 3 Uploaded; Mongo `dataRecords` count > 0 (skip count if URI empty). |
+| TC102 metadata | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC102_CRDCDH-1405_CLIBatchVerificationInUIMetadata.py` | `CRDC_DataFileUpload`, `CRDC_Regression` | Done. Metadata 1 Uploaded; same Mongo skip/assert. |
 
-The local UI Data File Upload dropdown collects TC11, TC12, TC13, and TC101 until the other files carry the marker.
+The local UI Data File Upload dropdown collects TC11, TC12, TC13, TC101, and both TC102 until the other files carry the marker.
 
 **Helpers already in this repo (prefer these; do not reimplement CLI/Excel logic):**
 
@@ -58,13 +60,13 @@ The local UI Data File Upload dropdown collects TC11, TC12, TC13, and TC101 unti
 | Upload Activities row | `verify_upload_activities_batch_row` |
 | CLI after-upload wait | `wait_for_upload_activities_no_uploading` (120s; reload first) |
 | Upload Errors modal | `verify_upload_errors_modal` |
-| DocumentDB skip/count | `utils/mongo.py` `skip_if_mongo_unset`, `Mongo.count` — **not** `dataRecords` yet |
+| DocumentDB skip/count | `utils/mongo.py` `skip_if_mongo_unset`, `Mongo.count`, `Mongo.count_data_records` (`dataRecords` by `submissionID`) |
 
 ---
 
 ## Waves
 
-Wave 1 and Wave 2 are done. Wave 3+ use the ticket-prefixed folder names below as `tc_name`.
+Waves 1, 2, and 4 are done. Wave 3 (CLI error oracles) is next; Wave 5 is UI Upload Errors. Ticket-prefixed folder names below as `tc_name`.
 
 ### Wave 1 — Suite membership and inputs (done)
 
@@ -86,10 +88,11 @@ Needs `SubmitterApiToken` and Python 3.13+ (fail, do not skip, if the token is e
 Same pattern as TC13: `expect_validation_errors=True`, then `verify_cli_error_messages`. TC30 also `omit_archive_manifest=True` (already supported).
 
 - Put tests under `tests/DataSubmissions/GC/CRDCDH-1405/` and `…/CRDCDH-3027/` (or `CRDCDH-3027-Partial` to match Katalon).
-- Markers: `CRDC_DataFileUpload` and `CRDC_Regression` if the Katalon case is also on Regression (697 TC13 is; check each 1405/3027 link).
+- Markers: `CRDC_DataFileUpload` and `CRDC_Regression` if the Katalon case is also on Regression (697 TC13 is; check each 1405/3027 link). TC32 is DataFileUpload + `CRDC_NotCompatibleOnJenkins` (not Regression).
 - Expected TSVs live under `InputFiles/CRDC/MetadataData/<tc>/expected/`.
+- TC100 Mongo count 0: use `Mongo.count_data_records` from Wave 4. Skip **only** that assert when `MongoUri` is empty (CLI error oracle still runs).
 
-### Wave 4 — Upload Activities + Mongo (both TC102 scripts)
+### Wave 4 — Upload Activities + Mongo (both TC102 scripts) (done)
 
 Two pytest files (Katalon reused the TC102 number):
 
@@ -98,9 +101,7 @@ Two pytest files (Katalon reused the TC102 number):
 
 After CLI: reload, `wait_for_upload_activities_no_uploading`, then Upload Activities counts from Katalon (data files: Metadata 1 + Data File 3; metadata: Metadata 1).
 
-Mongo: Katalon `verifyRecordsExistInMongoForSubmission` counts `dataRecords` for the submission id. Add a small helper next to `Mongo.count` (or a dedicated function) that queries `dataRecords` by submission id. **Skip** those asserts when `MongoUri` is empty (`skip_if_mongo_unset`), same as Auxiliary TC11 / PBAC TC16. If URI is set, a connect/query failure is a fail.
-
-TC100’s `verifyNoRecordsInMongoForSubmission` is the inverse (count 0 after a rejected upload). Same helper; skip when Mongo is unset.
+Mongo: `Mongo.count_data_records(submission_id)` counts `dataRecords` by `submissionID`. Skip **only** that assert when `MongoUri` is empty (CLI + Upload Activities still run). If URI is set, a connect/query failure is a fail. TC100 count 0 waits until Wave 3 ports that file.
 
 ### Wave 5 — UI Upload Errors (TC107)
 

@@ -64,7 +64,7 @@ Where the remaining work stands:
 
 1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC17 plus CRDCDH-502 and CRDCDH-2175, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases, including TC11 Mongo), TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
 2. **Next:** Data File Upload, then DSFlow remainder, then Submission Requests — see [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md)
-3. **Non-browser oracles:** GraphQL, Gmail; Mongo is in `utils/mongo.py` (Auxiliary TC11 `find_one`, PBAC TC16/TC17 `count`). Remaining Mongo keywords (CLI `dataRecords`, Data Explorer) wait for those suites
+3. **Non-browser oracles:** GraphQL, Gmail; Mongo is in `utils/mongo.py` (Auxiliary TC11 `find_one`, PBAC TC16/TC17 `count`, CLI `dataRecords` via `count_data_records`). Remaining Mongo: Data Explorer
 4. **Notifications and remaining admin**
 5. **CI on every PR and on a schedule;** Katalon retired suite by suite
 
