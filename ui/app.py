@@ -45,7 +45,7 @@ SUITE_PYTEST_ARGS: dict[str, list[str]] = {
     "datafileupload": ["-m", "CRDC_DataFileUpload"],
     "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
 }
-WRAP_MARKERS = {"smoke": "CRDC_Smoke", "pbac": "CRDC_PBAC"}
+WRAP_MARKERS = {"smoke": "CRDC_Smoke", "pbac": "CRDC_PBAC", "dsflow": "CRDC_DSFlow"}
 _COLLECT_TIMEOUT_S = 120
 
 app = Flask(__name__)
@@ -166,7 +166,7 @@ def collect_tests(suite_key: str, profile: str = "qa") -> list[dict[str, str]]:
 
 
 def _build_cmd(suite_key: str, headed: bool, nodeid: str | None = None) -> list[str]:
-    """Pytest argv for a suite. Smoke/PBAC All uses the EnableAll wrap; a single node does not."""
+    """Pytest argv for a suite. Smoke/PBAC/DSFlow All uses the EnableAll wrap; a single node does not."""
     py = sys.executable
     if suite_key in WRAP_MARKERS and not nodeid:
         cmd = [py, str(PROJECT_ROOT / "ui" / "run_hub_suite.py"), WRAP_MARKERS[suite_key]]
