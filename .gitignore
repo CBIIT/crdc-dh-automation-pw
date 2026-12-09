@@ -28,6 +28,8 @@ playwright/.cache/
 blob-report/
 traces/
 .DS_Store
+# CLI writes these next to manifests; tests copy the manifest to a temp dir.
+InputFiles/**/*-final.tsv
 reports/
 OutputFiles/
 uv.lock

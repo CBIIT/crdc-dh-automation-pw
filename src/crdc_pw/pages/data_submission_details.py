@@ -32,6 +32,7 @@ from crdc_pw.utils.validation_results import (
     load_expected_upload_errors,
     load_expected_validation_results_tsv,
     load_validation_results_mappings,
+    normalize_quotes,
     unique_severity_issue_type_pairs_from_expected_tsv,
 )
 
@@ -111,6 +112,8 @@ SUMMARY_COLLABORATORS_BTN = "CRDC/AILocators/DataSubmissions/Detail/Summary/Coll
 SUMMARY_HEADER_ROOT = "CRDC/AILocators/DataSubmissions/Detail/Summary/SummaryHeader-Root"
 _TRUNCATED = 15
 _UPLOAD_MS = 60_000
+# CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
+_UA_NO_UPLOADING_MS = 120_000
 # PBAC single-TSV upload (Katalon uploadMetadataUI parity) — longer than upload_folder.
 _PBAC_UPLOAD_HIDDEN_MS = 120_000
 _PBAC_VALIDATE_ENABLE_S = 120
@@ -774,7 +777,7 @@ class DataSubmissionDetailPage(BasePage):
         self._loc(ERR_CLOSE).click()
         self._loc(ERR_DIALOG).wait_for(state="hidden", timeout=5_000)
 
-    # --- Upload Activities tab (Katalon verifyUploadActivitiesBatchRow / FailedErrorsModal) ---
+    # --- Upload Activities tab (Katalon waitForUploadActivitiesTableNoUploading / verifyUploadActivitiesBatchRow / FailedErrorsModal) ---
 
     @staticmethod
     def _first_header_index(names: list[str], candidates: tuple[str, ...]) -> int:
@@ -816,6 +819,51 @@ class DataSubmissionDetailPage(BasePage):
             f"no {batch_type} batch with {expected_file_count} file(s) and status "
             f"{expected_status!r}; rows seen (type, files, status): {seen}"
         )
+
+    def _upload_activities_uploading_problem(self) -> str | None:
+        """None when the table has rows and no Status is Uploading, else why not.
+
+        Returns a problem string on a missing table or a read error so the wait can keep
+        polling after a page reload (Katalon retried on exception).
+        """
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            if status_i < 0:
+                return f"Status column not found; headers are {headers}"
+            rows = self._read_table_rows_full_text(self._loc(_UA_ROW))
+            if not rows:
+                return "no batch rows in the Upload Activities table"
+            uploading = [
+                cells[status_i].strip()
+                for cells in rows
+                if len(cells) > status_i and cells[status_i].strip().lower() == "uploading"
+            ]
+        except Exception as exc:
+            return str(exc)
+        if uploading:
+            return f"still Uploading ({len(uploading)} row(s))"
+        return None
+
+    def wait_for_upload_activities_no_uploading(
+        self, timeout_ms: int = _UA_NO_UPLOADING_MS
+    ) -> None:
+        """Poll until no Upload Activities Status is Uploading.
+
+        CLI batches can stay Uploading after the CLI process exits. Default 120s, same as
+        Katalon waitForUploadActivitiesTableNoUploading. Call after a page reload when the
+        test looks at Upload Activities after a CLI upload.
+        """
+        self._poll_until(
+            lambda: self._upload_activities_uploading_problem() is None,
+            timeout_ms=timeout_ms,
+        )
+        problem = self._upload_activities_uploading_problem()
+        if problem:
+            raise AssertionError(
+                f"Upload Activities still Uploading after {timeout_ms / 1000:.0f}s: {problem}"
+            )
+        log.info("Upload Activities: no Uploading status")
 
     def verify_upload_activities_batch_row(
         self, batch_type: str, expected_file_count: int, expected_status: str
@@ -882,14 +930,20 @@ class DataSubmissionDetailPage(BasePage):
             except PlaywrightTimeoutError:
                 log.info("Upload Errors modal did not close cleanly")
         missing, extra = diff_upload_errors(expected, actual)
+        expected_sorted = sorted(normalize_quotes(item).strip() for item in expected)
+        actual_sorted = sorted(normalize_quotes(item).strip() for item in actual)
         log.info("Upload Errors modal: expected %d, actual %d", len(expected), len(actual))
         if missing or extra:
+            log.info("Upload Errors modal: expected but not in modal: %s", missing[:3])
+            log.info("Upload Errors modal: in modal but not expected: %s", extra[:3])
             raise AssertionError(
                 f"Upload Errors modal for {tc_name}: expected {len(expected)} error(s), "
                 f"actual {len(actual)}. Expected but not shown: {missing[:3]}"
                 f"{'...' if len(missing) > 3 else ''}. Shown but not expected: {extra[:3]}"
                 f"{'...' if len(extra) > 3 else ''}"
             )
+        log.info("[Upload Errors Modal] Expected: %s", expected_sorted)
+        log.info("[Upload Errors Modal] Actual: %s", actual_sorted)
 
     def verify_error_details_for_submitted_id(
         self,

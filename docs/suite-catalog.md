@@ -96,7 +96,7 @@ pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4
 | CRDCDH-1035 TC101 VR export | `tests/DataSubmissions/GC/CRDCDH-1035/test_TC101_CRDCDH-1035_VerifyValidationResultsExportAllRoles.py` | DSFlow |
 | CRDCDH-887 TC101 batch errors | `tests/DataSubmissions/GC/CRDCDH-887/test_TC101_CRDCDH-887_ColumnRequiredBatchErrors.py` | DataValidation, Regression |
 | CRDCDH-2864 TC102 composite id | `tests/DataSubmissions/GC/CRDCDH-2864/test_TC102_CRDCDH-2864_BatchErrorsCompositeIdRequiredProperty.py` | DataValidation, Regression |
-| CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DSFlow |
+| CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DataFileUpload, Regression |
 | CRDCDH-3026 TC201 Data Explorer | `tests/DataSubmissions/GC/CRDCDH-3026/test_TC201_CRDCDH-3026_VerifyDataExplorerMetadataView.py` | DSFlow |
 | CRDCDH-686 TC03 consent code (Excel) | `tests/DataValidation/GC/CRDCDH-686-Partial/TC03_….tsv` | DataValidation_Excel |
 | CRDCDH-699 CTDC TC101 (Excel) | `tests/DataValidation/CTDC/CRDCDH-699-CTDC/TC101_….tsv` | DataValidation_Excel |
@@ -135,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is 1 of 13 Katalon cases today (TC13); TC101 is ported but not on this marker yet. Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -145,14 +145,27 @@ pytest -m CRDC_DataFileUpload
 | File | Markers |
 |---|---|
 | `CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py` | Smoke, DSFlow |
+| `CRDCDH-675/test_TC11_CRDCDH-675_VerifyDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | DataFileUpload, Regression (CLI errors) |
+| `CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-1163/test_TC16_…DCPValidationAfterSubmissionSubmittedMetadata.py` | Smoke, DSFlow |
 | `CRDCDH-1051/test_TC25_…VerifyDcpCrossValidation.py` | Smoke, DSFlow, DataValidation |
 | `CRDCDH-514/test_TC06_…VerifyFullDataSubmissionHistory.py` | Smoke, DSFlow |
 | `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DSFlow |
 | `CRDCDH-887/test_TC101_…ColumnRequiredBatchErrors.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-2864/test_TC102_…BatchErrorsCompositeIdRequiredProperty.py` | Smoke, DataValidation, Regression |
-| `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DSFlow |
+| `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DataFileUpload, Regression |
+| `CRDCDH-1405/test_TC102_…CLIBatchVerificationInUIDataFiles.py` | DataFileUpload, Regression |
+| `CRDCDH-1405/test_TC102_…CLIBatchVerificationInUIMetadata.py` | DataFileUpload, Regression |
+| `CRDCDH-1405/test_TC107_…UploadActivitiesBatchErrorsGC.py` | DataFileUpload, Regression |
+| `CRDCDH-1405/test_TC100_…CLIInvalidFileIdFormatGC.py` | DataFileUpload, Regression (CLI errors; Mongo count 0 skip if URI empty) |
+| `CRDCDH-3027/test_TC30_…CLIMissingArchiveManifest.py` | DataFileUpload, Regression (`omit_archive_manifest`) |
+| `CRDCDH-3027/test_TC31_…CLIBadArchiveManifestMd5.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC32_…CLIBadArchiveManifestFileSize.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC33_…CLIArchiveManifestWrongColumns.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC34_…CLIArchiveManifestMissingColumn.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
+| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
 
 ---
@@ -201,7 +214,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 697 TC13.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107.
 
 ```bash
 pytest -m CRDC_Regression

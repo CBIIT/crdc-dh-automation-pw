@@ -49,7 +49,7 @@ The usual way is the **local UI**. Use pytest on the command line when you want 
 python launcher.py
 ```
 
-Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Pick Dev/QA/QA2 and a suite, watch the log. Smoke and PBAC run EnableAll first (Smoke also restores after). Live suites need `config/<profile>.yaml`; Unit does not. Tick **Headed** to watch Chromium. Closing the window stops an in-progress run.
+Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Pick Dev/QA/QA2 and a suite, watch the log. The **Test** dropdown defaults to All (the whole suite); pick a case to run one node. Smoke and PBAC run EnableAll first (Smoke also restores after) when Test is All. Live suites need `config/<profile>.yaml`; Unit does not. Tick **Headed** to watch Chromium. Closing the window stops an in-progress run.
 
 ### Command line
 

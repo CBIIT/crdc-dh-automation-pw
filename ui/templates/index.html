@@ -43,6 +43,7 @@
     }
     select:focus { outline: none; border-color: var(--accent); }
     select:disabled { opacity: 0.5; cursor: not-allowed; }
+    #test-select { min-width: 280px; max-width: 420px; }
     .check-field { flex-direction: row; align-items: center; gap: 8px; padding-bottom: 8px; }
     .check-field input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
     .check-field label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); cursor: pointer; }
@@ -111,6 +112,12 @@
         <option value="dataval">Data Validation</option>
       </select>
     </div>
+    <div class="field">
+      <label for="test-select">Test</label>
+      <select id="test-select">
+        <option value="" selected>All (suite)</option>
+      </select>
+    </div>
     <div class="field check-field">
       <input type="checkbox" id="headed-check" />
       <label for="headed-check">Headed</label>
@@ -138,6 +145,7 @@
 <script>
   const envSelect = document.getElementById('env-select');
   const suiteSelect = document.getElementById('suite-select');
+  const testSelect = document.getElementById('test-select');
   const headedCheck = document.getElementById('headed-check');
   const btnRun = document.getElementById('btn-run');
   const btnStop = document.getElementById('btn-stop');
@@ -149,7 +157,7 @@
   const progressFill = document.getElementById('progress-fill');
   const logOutput = document.getElementById('log-output');
   const lineCount = document.getElementById('line-count');
-  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true, streamRetrying = false;
+  let currentRunId = null, eventSource = null, elapsedTimer = null, startedAt = null, lineTotal = 0, autoScroll = true, streamRetrying = false, collecting = false, runningNodeid = '', loadTestsSeq = 0;
   const SUITE_LABELS = {
     unit: 'Unit',
     smoke: 'Smoke',
@@ -192,16 +200,68 @@
   function stopElapsedTimer() { clearInterval(elapsedTimer); elapsedTimer = null; }
   function setControlsDisabled(disabled) {
     envSelect.disabled = suiteSelect.disabled = headedCheck.disabled = disabled;
+    testSelect.disabled = disabled || collecting;
     btnRun.disabled = disabled; btnStop.disabled = !disabled;
   }
-  function setRunning(env, suite) {
+  function runDetail(env, suite, nodeid) {
+    const suiteLabel = SUITE_LABELS[suite] || suite;
+    let testLabel = 'All';
+    if (nodeid) {
+      const opt = Array.from(testSelect.options).find((o) => o.value === nodeid);
+      testLabel = opt ? opt.textContent : nodeid.split('/').pop();
+    }
+    return suiteLabel + ' · ' + testLabel + ' on ' + (ENV_LABELS[env] || env);
+  }
+  function setRunning(env, suite, nodeid) {
+    runningNodeid = nodeid || '';
     statusDot.className = 'status-dot running';
     statusText.textContent = 'Running…';
-    statusDetail.textContent = SUITE_LABELS[suite] + ' on ' + ENV_LABELS[env];
+    statusDetail.textContent = runDetail(env, suite, runningNodeid);
     setControlsDisabled(true);
     progressFill.className = 'indeterminate';
     progressFill.style.width = '';
     startElapsedTimer();
+  }
+  function resetTestSelect(items) {
+    testSelect.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'All (suite)';
+    testSelect.appendChild(all);
+    (items || []).forEach((t) => {
+      const opt = document.createElement('option');
+      opt.value = t.nodeid;
+      opt.textContent = t.label;
+      testSelect.appendChild(opt);
+    });
+    testSelect.value = '';
+  }
+  async function loadTests() {
+    const seq = ++loadTestsSeq;
+    const suite = suiteSelect.value;
+    const env = envSelect.value;
+    collecting = true;
+    testSelect.disabled = true;
+    resetTestSelect([]);
+    try {
+      const res = await fetch(
+        '/tests?suite=' + encodeURIComponent(suite) + '&env=' + encodeURIComponent(env)
+      );
+      const data = await res.json();
+      if (seq !== loadTestsSeq) return;
+      if (!res.ok) {
+        alert(data.error || 'Failed to list tests');
+        return;
+      }
+      resetTestSelect(data.tests || []);
+    } catch {
+      if (seq !== loadTestsSeq) return;
+      alert('Could not list tests for this suite.');
+    } finally {
+      if (seq !== loadTestsSeq) return;
+      collecting = false;
+      testSelect.disabled = btnRun.disabled;
+    }
   }
   function isStoppedExit(code) {
     if (typeof code !== 'number') return false;
@@ -223,6 +283,7 @@
   }
   function setIdle() {
     currentRunId = null;
+    runningNodeid = '';
     statusDot.className = 'status-dot';
     statusText.textContent = 'Idle';
     statusDetail.textContent = '';
@@ -243,6 +304,7 @@
           env: envSelect.value,
           suite: suiteSelect.value,
           headed: headedCheck.checked && suiteSelect.value !== 'unit',
+          nodeid: testSelect.value || '',
         }),
       });
     } catch { alert('Could not reach the test server.'); return; }
@@ -250,7 +312,7 @@
     if (!res.ok) { alert(data.error || 'Failed to start run'); return; }
     currentRunId = data.run_id;
     autoScroll = true;
-    setRunning(envSelect.value, suiteSelect.value);
+    setRunning(envSelect.value, suiteSelect.value, testSelect.value);
     openStream(data.run_id);
   }
   function openStream(runId) {
@@ -306,6 +368,8 @@
   btnRun.addEventListener('click', startRun);
   btnStop.addEventListener('click', stopRun);
   btnClear.addEventListener('click', clearLog);
+  suiteSelect.addEventListener('change', loadTests);
+  envSelect.addEventListener('change', loadTests);
   (async () => {
     try {
       const res = await fetch('/status');
@@ -314,11 +378,15 @@
         currentRunId = data.run_id;
         if (data.env) envSelect.value = data.env;
         if (data.suite) suiteSelect.value = data.suite;
-        setRunning(data.env || 'qa', data.suite || 'unit');
+        setRunning(data.env || 'qa', data.suite || 'unit', data.nodeid || '');
         openStream(data.run_id);
         appendLine('[Reconnected…]');
+        await loadTests();
+        if (data.nodeid) testSelect.value = data.nodeid;
+        return;
       }
     } catch {}
+    await loadTests();
   })();
 </script>
 </body>
