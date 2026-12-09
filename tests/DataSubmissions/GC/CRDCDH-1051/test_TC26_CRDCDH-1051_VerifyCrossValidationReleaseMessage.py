@@ -55,27 +55,34 @@ def test_TC26_CRDCDH_1051_VerifyCrossValidationReleaseMessage(hub: Hub) -> None:
     ds_list.open()
     name_2 = ds_list.create_data_submission("New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV)
     log.info("Created submission 2: %s", name_2)
-    detail.upload_folder(TC_NAME)
-    detail.click_validate()
-    detail.click_submit_for_review()
-    detail.wait_loading_spinner_gone()
-    submission_id_2 = detail.submission_id_from_url()
-    log.info("Submitted submission 2: %s (%s)", name_2, submission_id_2)
+    submission_id_2 = None
+    try:
+        detail.upload_folder(TC_NAME)
+        detail.click_validate()
+        detail.click_submit_for_review()
+        detail.wait_loading_spinner_gone()
+        submission_id_2 = detail.submission_id_from_url()
+        log.info("Submitted submission 2: %s (%s)", name_2, submission_id_2)
 
-    # 4. Release dialog for an ongoing study (do not confirm)
-    detail.click_release()
-    expect(detail.confirm_release_button.first).to_be_visible()
-    expect(detail.cancel_button.first).to_be_visible()
-    assert_element_text(detail.release_confirmation_text, ONGOING_RELEASE_COPY)
-    log.info("Assert ongoing-study Release dialog copy")
-    detail.cancel_button.first.click()
-    expect(detail.confirm_release_button.first).to_be_hidden()
-
-    # 5. Reject DS2 so the next run is not blocked
-    expect(detail.reject_button.first).to_be_visible()
-    log.info("Dcp rejecting submission 2 (%s)", submission_id_2)
-    detail.reject_button.first.click()
-    detail.reject_comment.first.fill("Rejecting this DS to clean up data for future runs")
-    detail.confirm_reject_button.first.click()
-    assert_element_text(detail.status_label, "Rejected")
-    log.info("Assert submission 2 status is Rejected")
+        # 4. Release dialog for an ongoing study (do not confirm)
+        detail.click_release()
+        expect(detail.confirm_release_button.first).to_be_visible()
+        expect(detail.cancel_button.first).to_be_visible()
+        assert_element_text(detail.release_confirmation_text, ONGOING_RELEASE_COPY)
+        log.info("Assert ongoing-study Release dialog copy")
+        detail.cancel_button.first.click()
+        expect(detail.confirm_release_button.first).to_be_hidden()
+    finally:
+        # 5. Reject DS2 so the next run is not blocked (even if a dialog assert failed)
+        if submission_id_2:
+            try:
+                confirm = detail.confirm_release_button.first
+                if confirm.is_visible():
+                    detail.cancel_button.first.click()
+                    expect(confirm).to_be_hidden()
+                log.info("Dcp rejecting submission 2 (%s)", submission_id_2)
+                detail.reject("Rejecting this DS to clean up data for future runs")
+                assert_element_text(detail.status_label, "Rejected")
+                log.info("Assert submission 2 status is Rejected")
+            except Exception:
+                log.exception("TC26 cleanup: could not reject submission %s", submission_id_2)

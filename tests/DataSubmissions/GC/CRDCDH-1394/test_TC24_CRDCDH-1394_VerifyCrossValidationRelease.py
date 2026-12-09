@@ -7,8 +7,7 @@ Flow:
   1. Dcp creates a New GC metadata-only submission on ATS - AutoTest-Study
   2. Uploads a unique program.tsv, validates and submits
   3. Release is disabled
-  4. Cross Validate (wait until the button is enabled again)
-  5. Release is enabled
+  4. Cross Validate, then wait until Release is enabled (up to 5 minutes)
 """
 
 from __future__ import annotations
@@ -57,12 +56,8 @@ def test_TC24_CRDCDH_1394_VerifyCrossValidationRelease(hub: Hub) -> None:
     assert_button_enabled(detail.release_button, False)
     log.info("Assert Release is disabled after submit")
 
-    # 4. Cross Validate (Katalon waits until the control is enabled again)
+    # 4. Cross Validate, then wait for Release (job can take up to 5 minutes)
     expect(detail.cross_validate_button.first).to_be_enabled(timeout=30_000)
     detail.cross_validate_button.first.click()
-    expect(detail.cross_validate_button.first).to_be_enabled(timeout=300_000)
-    log.info("Cross-validation finished")
-
-    # 5. Release is enabled
-    assert_button_enabled(detail.release_button, True)
+    expect(detail.release_button.first).to_be_enabled(timeout=300_000)
     log.info("Assert Release is enabled after Cross Validate")

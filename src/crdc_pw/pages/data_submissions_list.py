@@ -277,32 +277,32 @@ class DataSubmissionsListPage(BasePage):
         the dbGaP box (study name, acronym, or dbGaP id), fail when any data row remains, then
         reset. Leftover rows are environment state, not a product assertion.
 
-        Empty list is the GenericTable no-content copy (not generic-table-row). Waiting on that
-        copy avoids the 15s fingerprint timeout when both before and after have zero data rows.
+        Empty list is the GenericTable no-content copy (not generic-table-row). Status is applied
+        first; the Study/dbGaP fill waits for listSubmissions with that dbGaPID so a stale empty
+        copy from an earlier Status fetch is not treated as the final result.
         """
         token = (study_filter or "").strip()
         if not token:
             raise AssertionError("fail_if_submitted_or_released_exist_for_study: study_filter is required")
         log.info("fail_if_submitted_or_released_exist_for_study: %s", token)
-        self.apply_filters(status="Submitted, Released", dbgap=token, wait_for_table=False)
+        self.apply_filters(status="Submitted, Released", wait_for_table=False)
+        dbgap = self._loc(DBGAP_FILTER).first
+        dbgap.wait_for(state="visible")
+        with self.expect_graphql("listSubmissions", dbGaPID=token):
+            dbgap.fill(token)
         empty = self._loc(LIST_EMPTY).first
-        try:
-            empty.wait_for(state="visible")
-            log.info("fail_if_submitted_or_released_exist_for_study: empty list for %r", token)
-        except PlaywrightTimeoutError:
+        data_row = self._loc(LIST_ROW).first
+        empty.or_(data_row).wait_for(state="visible")
+        if data_row.count() > 0:
             rows = self._read_table_rows_full_text(self._loc(LIST_ROW))
-            if rows:
-                preview = [" | ".join(row) for row in rows[:5]]
-                for i, line in enumerate(preview, start=1):
-                    log.info("leftover DS row %s: %s", i, line)
-                raise AssertionError(
-                    "There are existing data submissions in Submitted or Released status for study "
-                    f"{token!r} that need to be cleared."
-                ) from None
+            preview = [" | ".join(row) for row in rows[:5]]
+            for i, line in enumerate(preview, start=1):
+                log.info("leftover DS row %s: %s", i, line)
             raise AssertionError(
-                "fail_if_submitted_or_released_exist_for_study: no empty-state message and no "
-                f"data rows for study {token!r}"
-            ) from None
+                "There are existing data submissions in Submitted or Released status for study "
+                f"{token!r} that need to be cleared."
+            )
+        log.info("fail_if_submitted_or_released_exist_for_study: empty list for %r", token)
         self.reset_filters()
 
     def create_data_submission(

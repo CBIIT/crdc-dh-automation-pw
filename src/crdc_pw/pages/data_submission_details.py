@@ -542,6 +542,15 @@ class DataSubmissionDetailPage(BasePage):
         btn.wait_for(state="visible", timeout=30_000)
         btn.click()
 
+    def reject(self, comment: str) -> None:
+        """Reject this submission: open the dialog, fill the justification, confirm."""
+        btn = self.reject_button.first
+        btn.wait_for(state="visible")
+        log.info("Rejecting data submission")
+        btn.click()
+        self.reject_comment.first.fill(comment)
+        self.confirm_reject_button.first.click()
+
     def is_admin_submit_enabled(self, *, timeout_ms: int = 30_000) -> bool:
         """True if Admin Submit is visible and enabled (after validate with invalid metadata)."""
         admin_submit = self._loc(_ACTION_ADMIN_SUBMIT).first
