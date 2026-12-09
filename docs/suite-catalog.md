@@ -135,7 +135,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is 7 of 13 Katalon cases today (TC11, TC12, TC13, TC101, both TC102, TC107). Port plan: [dev/data-file-upload-port.md](dev/data-file-upload-port.md).
+`tests/DataSubmissions/GC/`. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -158,6 +158,14 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-1405/test_TC102_…CLIBatchVerificationInUIDataFiles.py` | DataFileUpload, Regression |
 | `CRDCDH-1405/test_TC102_…CLIBatchVerificationInUIMetadata.py` | DataFileUpload, Regression |
 | `CRDCDH-1405/test_TC107_…UploadActivitiesBatchErrorsGC.py` | DataFileUpload, Regression |
+| `CRDCDH-1405/test_TC100_…CLIInvalidFileIdFormatGC.py` | DataFileUpload, Regression (CLI errors; Mongo count 0 skip if URI empty) |
+| `CRDCDH-3027/test_TC30_…CLIMissingArchiveManifest.py` | DataFileUpload, Regression (`omit_archive_manifest`) |
+| `CRDCDH-3027/test_TC31_…CLIBadArchiveManifestMd5.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC32_…CLIBadArchiveManifestFileSize.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC33_…CLIArchiveManifestWrongColumns.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC34_…CLIArchiveManifestMissingColumn.py` | DataFileUpload, Regression |
+| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
+| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
 
 ---
