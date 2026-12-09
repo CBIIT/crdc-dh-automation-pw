@@ -123,6 +123,12 @@ _SUBMIT_DIALOG = "CRDC/AILocators/DataSubmissions/SubmitDialog/Dialog"
 _SUBMIT_DIALOG_YES = "CRDC/AILocators/DataSubmissions/SubmitDialog/Confirm-Btn"
 _CROSS_VALIDATE = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn"
 _ACTION_RELEASE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Release-Btn"
+_RELEASE_CONFIRMATION_TXT = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmation-Txt"
+)
+_RELEASE_CONFIRM_RELEASE = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseCrossValidationConfirmRelease-Btn"
+)
 _RELEASE_CONFIRMATION_YES = "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmationYes-Btn"
 _ACTION_COMPLETE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Complete-Btn"
 _ACTION_REJECT = "CRDC/AILocators/DataSubmissions/Detail/Actions/Reject-Btn"
@@ -237,6 +243,26 @@ class DataSubmissionDetailPage(BasePage):
     def complete_confirmation_yes(self) -> Locator:
         """Yes button on the Complete confirmation dialog."""
         return self._loc(_COMPLETE_CONFIRMATION_YES)
+
+    @property
+    def release_button(self) -> Locator:
+        """Release action (Dcp after Submit; enabled after Cross Validate on a first release)."""
+        return self._loc(_ACTION_RELEASE)
+
+    @property
+    def confirm_release_button(self) -> Locator:
+        """Confirm Release on the Release confirmation dialog."""
+        return self._loc(_RELEASE_CONFIRM_RELEASE)
+
+    @property
+    def cancel_button(self) -> Locator:
+        """Cancel on an action dialog (Release confirmation, and similar)."""
+        return self._loc(_ACTION_CANCEL)
+
+    @property
+    def release_confirmation_text(self) -> Locator:
+        """Body copy on the Release dialog when other submissions for the study are ongoing."""
+        return self._loc(_RELEASE_CONFIRMATION_TXT)
 
     @property
     def full_history_button(self) -> Locator:

@@ -28,7 +28,11 @@ log = logging.getLogger("crdc_pw.tc1035_101")
 
 TC_NAME = "TC04"
 
-pytestmark = [pytest.mark.CRDC_Smoke, pytest.mark.CRDC_DSFlow]
+pytestmark = [
+    pytest.mark.CRDC_Smoke,
+    pytest.mark.CRDC_DataValidation,
+    pytest.mark.CRDC_Regression,
+]
 
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)

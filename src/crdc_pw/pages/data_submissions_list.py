@@ -5,6 +5,7 @@ Tests construct DataSubmissionsListPage(hub), then:
   apply_filters()      — fill/select any of name, status, program, submitter, data commons, dbGaP
   read_table_rows()    — current table as lists of cell text (truncated cells use aria-label)
   reset_filters()      — click Reset when visible
+  fail_if_submitted_or_released_exist_for_study(token) — leftover Submitted/Released guard
   create_data_submission(...) — Create dialog
 
 Upload / validate / VR live on DataSubmissionDetailPage in data_submission_details.py.
@@ -28,6 +29,7 @@ log = logging.getLogger("crdc_pw.data_submissions_list")
 
 CREATE_BTN = "CRDC/AILocators/DataSubmissions/List/Table/CreateDataSubmission-Btn"
 LIST_TABLE = "CRDC/AILocators/DataSubmissions/List/Table/Table"
+LIST_EMPTY = "CRDC/AILocators/DataSubmissions/List/Table/Empty-Txt"
 FILTERS = "CRDC/AILocators/DataSubmissions/List/Filters/Filters-Container"
 LIST_ROW = "CRDC/AILocators/GenericTable/TableRow"
 NAME_FILTER = "CRDC/AILocators/DataSubmissions/List/Filters/SubmissionName-TxtBx"
@@ -145,12 +147,16 @@ class DataSubmissionsListPage(BasePage):
         submitter_name: str | None = None,
         data_commons: str | None = None,
         dbgap: str | None = None,
+        *,
+        wait_for_table: bool = True,
     ) -> None:
         """Fill/select only the filters that have a value, then wait for the table to reload.
 
         Blank or None arguments are skipped (Katalon applyDataSubmissionsListFilters).
         status may be one label or a comma-separated list; the Status multi-select is
         cleared first, then only those labels are selected.
+        wait_for_table False skips the generic-table fingerprint wait (leftover guard waits
+        on the empty-state copy instead).
         """
         submission_name = self._trim(submission_name)
         status = self._trim(status)
@@ -172,7 +178,7 @@ class DataSubmissionsListPage(BasePage):
             dbgap,
         )
         rows = self._loc(LIST_ROW)
-        before = self._table_fingerprint(rows)
+        before = self._table_fingerprint(rows) if wait_for_table else ""
         if submitter_name:
             self._select_list_option(SUBMITTER_FILTER, submitter_name)
         if submission_name:
@@ -185,7 +191,8 @@ class DataSubmissionsListPage(BasePage):
             self._select_list_option(DATA_COMMONS_FILTER, data_commons)
         if dbgap:
             self._loc(DBGAP_FILTER).first.fill(dbgap)
-        self.wait_for_generic_table_settled(rows, previous=before)
+        if wait_for_table:
+            self.wait_for_generic_table_settled(rows, previous=before)
         log.info("Apply Data Submissions filters: completed")
 
     def _select_list_option(self, dropdown_path: str, label: str) -> None:
@@ -262,6 +269,41 @@ class DataSubmissionsListPage(BasePage):
         reset.click()
         self.wait_for_generic_table_settled(rows, previous=before)
         log.info("Reset Data Submissions list filters")
+
+    def fail_if_submitted_or_released_exist_for_study(self, study_filter: str) -> None:
+        """Fail if any Submitted or Released submission matches the Study / dbGaP token.
+
+        Katalon failIfSubmittedOrReleasedExistForStudy: filter Status Submitted, Released and
+        the dbGaP box (study name, acronym, or dbGaP id), fail when any data row remains, then
+        reset. Leftover rows are environment state, not a product assertion.
+
+        Empty list is the GenericTable no-content copy (not generic-table-row). Waiting on that
+        copy avoids the 15s fingerprint timeout when both before and after have zero data rows.
+        """
+        token = (study_filter or "").strip()
+        if not token:
+            raise AssertionError("fail_if_submitted_or_released_exist_for_study: study_filter is required")
+        log.info("fail_if_submitted_or_released_exist_for_study: %s", token)
+        self.apply_filters(status="Submitted, Released", dbgap=token, wait_for_table=False)
+        empty = self._loc(LIST_EMPTY).first
+        try:
+            empty.wait_for(state="visible")
+            log.info("fail_if_submitted_or_released_exist_for_study: empty list for %r", token)
+        except PlaywrightTimeoutError:
+            rows = self._read_table_rows_full_text(self._loc(LIST_ROW))
+            if rows:
+                preview = [" | ".join(row) for row in rows[:5]]
+                for i, line in enumerate(preview, start=1):
+                    log.info("leftover DS row %s: %s", i, line)
+                raise AssertionError(
+                    "There are existing data submissions in Submitted or Released status for study "
+                    f"{token!r} that need to be cleared."
+                ) from None
+            raise AssertionError(
+                "fail_if_submitted_or_released_exist_for_study: no empty-state message and no "
+                f"data rows for study {token!r}"
+            ) from None
+        self.reset_filters()
 
     def create_data_submission(
         self,

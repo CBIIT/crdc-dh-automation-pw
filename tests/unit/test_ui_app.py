@@ -95,6 +95,21 @@ def test_build_cmd_pbac_all_uses_wrap_pbac_nodeid_does_not() -> None:
     assert one[-1] == _NODE
 
 
+def test_build_cmd_dsflow_all_uses_enableall_wrap() -> None:
+    cmd = ui_app._build_cmd("dsflow", False)
+    assert cmd[-1] == "CRDC_DSFlow"
+    assert cmd[-2].endswith("run_hub_suite.py")
+
+
+def test_build_cmd_dsflow_nodeid_skips_wrap() -> None:
+    cmd = ui_app._build_cmd("dsflow", True, _NODE)
+    assert "run_hub_suite.py" not in " ".join(cmd)
+    assert cmd[1:5] == ["-m", "pytest", "-m", "CRDC_DSFlow"]
+    assert cmd[-1] == _NODE
+    assert "--headed" in cmd
+    assert "--tracing=off" in cmd
+
+
 def test_normalize_nodeid_blank_is_all() -> None:
     assert ui_app._normalize_nodeid(None) is None
     assert ui_app._normalize_nodeid("") is None
