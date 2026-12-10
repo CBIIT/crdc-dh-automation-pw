@@ -43,6 +43,7 @@ log = logging.getLogger("crdc_pw.data_submission_details")
 # QA automation DS create + summary header oracles (Katalon utilities.DataSubmissions static defaults)
 DS_AUTOMATION_STUDY_CREATE = "autoQA - AutomationQA_Study"
 DS_AUTOMATION_STUDY_CV = "autoQA - AutomationQA_CV"
+DS_AUTOMATION_STUDY_CV_3138 = "autoQA - AutomationQA_CV-CRDCDH-3138"
 DS_EXPECTED_STUDY_HEADER = "autoQA"
 DS_EXPECTED_PROGRAM = "AUTOPROGRAM"
 DS_EXPECTED_SUBMISSION_TYPE_NEW = "New/Update"
@@ -148,6 +149,7 @@ HISTORY_ITEM0_STATUS = "CRDC/AILocators/DataSubmissions/HistoryDialog/Item0-Stat
 CV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/CrossValidation-Tab"
 CV_TABLE = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table"
 CV_TABLE_ROW = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-DataRow"
+CV_TABLE_BODY = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-Body"
 CV_EXPORT = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidation-Btn"
 CV_EXPORT_TOOLTIP = (
     "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidationTooltip"
@@ -239,6 +241,11 @@ class DataSubmissionDetailPage(BasePage):
     def cross_validate_button(self) -> Locator:
         """Cross Validate button in the validation controls."""
         return self._loc(_CROSS_VALIDATE)
+
+    @property
+    def cv_table_body(self) -> Locator:
+        """Cross Validation generic-table-body (empty copy or rows)."""
+        return self._loc(CV_TABLE_BODY)
 
     @property
     def cv_export_button(self) -> Locator:
@@ -566,6 +573,22 @@ class DataSubmissionDetailPage(BasePage):
         btn.click()
         self.reject_comment.first.fill(comment)
         self.confirm_reject_button.first.click()
+
+    def complete(self) -> None:
+        """Complete a Released submission: Yes on the dialog, wait until status is Completed.
+
+        Katalon completeDataSubmission plus waitForSubmissionStatus Completed.
+        """
+        btn = self.complete_button.first
+        btn.wait_for(state="visible")
+        log.info("Completing data submission")
+        btn.click()
+        yes = self.complete_confirmation_yes.first
+        expect(yes).to_be_visible(timeout=30_000)
+        expect(yes).to_be_enabled(timeout=30_000)
+        yes.click()
+        expect(self.status_label).to_have_text("Completed", timeout=30_000)
+        log.info("Submission status is Completed")
 
     def is_admin_submit_enabled(self, *, timeout_ms: int = 30_000) -> bool:
         """True if Admin Submit is visible and enabled (after validate with invalid metadata)."""

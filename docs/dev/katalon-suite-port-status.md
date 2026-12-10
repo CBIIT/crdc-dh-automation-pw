@@ -18,7 +18,7 @@ Update this file when a suite is complete or a wave lands.
 | `CRDC_Auxiliary` | 14 | 14 as 13 files (create+edit combined) | **Done** | Keep dual-run |
 | `CRDC_PBAC` | 19 + EnableAll | 19 + EnableAll | **Done** | Keep dual-run; serial only |
 | `CRDC_DataFileUpload` | 13 | 15 (Katalon 13 + TC28/TC29) | **Done** (files on marker; keep dual-run) | DSFlow remainder |
-| `CRDC_DSFlow` | 15 | 8 | **Partial** | [dsflow-port.md](dsflow-port.md) Wave 1c |
+| `CRDC_DSFlow` | 15 | 9 | **Partial** | [dsflow-port.md](dsflow-port.md) Wave 2 |
 | `CRDC_DataValidation` | 27 | ~11 of the Katalon links (Excel + a few pytest files) | **Partial** | TSV gaps, then UI batch / Data View / dbGaP |
 | `CRDC_SubmissionRequests` | 19 | 5 (+ PW-only 3952) | **Partial** | After DSFlow, or in parallel if SR-focused |
 | `CRDC_Regression` | 93 | Overlap only (not a full suite port) | **Partial** | Follows the other suites; add the marker as cases land |
@@ -60,11 +60,11 @@ All links in `CRDC_DataFileUpload.ts`, plus Katalon NotCompatibleOnJenkins CLI (
 
 ## In progress / partial
 
-### DSFlow — 8 / 15
+### DSFlow — 9 / 15
 
-Wave plan: [dsflow-port.md](dsflow-port.md). Wave 0 (1035 markers), Wave 1a (TC24, TC26), and Wave 1b (TC40) are in.
+Wave plan: [dsflow-port.md](dsflow-port.md). Wave 0 (1035 markers), Wave 1a (TC24, TC26), Wave 1b (TC40), and Wave 1c (TC27) are in.
 
-**Done:** 697 TC01 headers, 1163 TC16 DCP after submitted metadata, 1051 TC25 cross-val, 514 TC06 history, 3026 TC201 Data Explorer metadata, **1394 TC24** Release after Cross Validate, **1051 TC26** ongoing-study Release dialog, **1390 TC40** CV CSV export with issues.
+**Done:** 697 TC01 headers, 1163 TC16 DCP after submitted metadata, 1051 TC25 cross-val, 514 TC06 history, 3026 TC201 Data Explorer metadata, **1394 TC24** Release after Cross Validate, **1051 TC26** ongoing-study Release dialog, **1390 TC40** CV CSV export with issues, **3138 TC27** empty CV + disabled export.
 
 1035 TC101 is Smoke + DataValidation + Regression (not DSFlow), matching Katalon.
 
@@ -76,7 +76,6 @@ Wave plan: [dsflow-port.md](dsflow-port.md). Wave 0 (1035 markers), Wave 1a (TC2
 | 1163 TC17 | DCP validation after submitted **data files** |
 | 1225 TC15 | Download submitted data from Data View |
 | 1804 TC14 | Data View delete-records tooltips |
-| 3138 TC27 | Cross-val improvements |
 | 699 TC18 | Data Files node deletion |
 | 3026 TC202 | Data Explorer study list vs Mongo |
 
