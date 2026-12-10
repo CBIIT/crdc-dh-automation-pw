@@ -10,7 +10,8 @@ Flow:
   2. Dcp opens submission 2, Cross Validates, waits for CV table rows
   3. Two export controls, enabled, tooltip copy
   4. Download filename prefix is the submission name; CSV data rows match the UI table
-  5. Dcp rejects submission 2, then submission 1
+     (every page, 50 rows per page — Katalon readCrossValidationResultsTableFromUI)
+  5. Dcp rejects submission 2, then submission 1 (finally, even if an assert failed)
 """
 
 from __future__ import annotations
@@ -38,55 +39,59 @@ pytestmark = [pytest.mark.CRDC_DSFlow, pytest.mark.CRDC_Regression]
 def test_TC40_CRDCDH_1390_CrossValidationExportWithIssues(hub: Hub) -> None:
     ds_list = DataSubmissionsListPage(hub)
     detail = DataSubmissionDetailPage(hub)
+    submission_id_1 = None
+    submission_id_2 = None
+    try:
+        # 1a. Submitter: submission 1
+        ds_list.open()
+        name_1 = ds_list.create_data_submission("New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV)
+        log.info("Created submission 1: %s", name_1)
+        detail.upload_folder(TC_PACK)
+        detail.click_validate()
+        detail.click_submit_for_review()
+        detail.wait_loading_spinner_gone()
+        submission_id_1 = detail.submission_id_from_url()
+        log.info("Submitter submitted submission 1: %s (%s)", name_1, submission_id_1)
 
-    # 1a. Submitter: submission 1
-    ds_list.open()
-    name_1 = ds_list.create_data_submission("New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV)
-    log.info("Created submission 1: %s", name_1)
-    detail.upload_folder(TC_PACK)
-    detail.click_validate()
-    detail.click_submit_for_review()
-    detail.wait_loading_spinner_gone()
-    submission_id_1 = detail.submission_id_from_url()
-    log.info("Submitter submitted submission 1: %s (%s)", name_1, submission_id_1)
+        # 1b. Submitter: submission 2 (same pack)
+        ds_list.open()
+        name_2 = ds_list.create_data_submission("New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV)
+        log.info("Created submission 2: %s", name_2)
+        detail.upload_folder(TC_PACK)
+        detail.click_validate()
+        detail.click_submit_for_review()
+        detail.wait_loading_spinner_gone()
+        submission_id_2 = detail.submission_id_from_url()
+        log.info("Submitter submitted submission 2: %s (%s)", name_2, submission_id_2)
 
-    # 1b. Submitter: submission 2 (same pack)
-    ds_list.open()
-    name_2 = ds_list.create_data_submission("New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV)
-    log.info("Created submission 2: %s", name_2)
-    detail.upload_folder(TC_PACK)
-    detail.click_validate()
-    detail.click_submit_for_review()
-    detail.wait_loading_spinner_gone()
-    submission_id_2 = detail.submission_id_from_url()
-    log.info("Submitter submitted submission 2: %s (%s)", name_2, submission_id_2)
+        # 2. Dcp: Cross Validate submission 2 until CV rows appear
+        switch_user(hub, "Dcp")
+        detail.open_upload_activity(submission_id_2)
+        log.info("Dcp opened submission 2 (%s); clicking Cross Validate", submission_id_2)
+        expect(detail.cross_validate_button.first).to_be_enabled(timeout=30_000)
+        detail.cross_validate_button.first.click()
+        detail.wait_for_cross_validation_table_rows()
+        log.info("Cross Validation table has rows for submission 2")
 
-    # 2. Dcp: Cross Validate submission 2 until CV rows appear
-    switch_user(hub, "Dcp")
-    detail.open_upload_activity(submission_id_2)
-    log.info("Dcp opened submission 2 (%s); clicking Cross Validate", submission_id_2)
-    expect(detail.cross_validate_button.first).to_be_enabled(timeout=30_000)
-    detail.cross_validate_button.first.click()
-    detail.wait_for_cross_validation_table_rows()
-    log.info("Cross Validation table has rows for submission 2")
+        # 3. Export controls: two buttons, enabled, tooltip
+        detail.verify_cross_validation_export_controls(enabled=True, tooltip=CV_EXPORT_TOOLTIP)
 
-    # 3. Export controls: two buttons, enabled, tooltip
-    detail.verify_cross_validation_export_controls(enabled=True, tooltip=CV_EXPORT_TOOLTIP)
-
-    # 4. Download: filename prefix and CSV data rows vs UI table
-    submission_name = detail.read_summary_header()["submission_name"]
-    detail.export_cross_validation_csv_and_verify(submission_name)
-    log.info("Assert Cross Validation CSV export for %s", submission_name)
-
-    # 5a. Reject submission 2
-    log.info("Dcp rejecting submission 2 (%s)", submission_id_2)
-    detail.reject("testing Reject")
-    assert_element_text(detail.status_label, "Rejected")
-    log.info("Assert submission 2 status is Rejected")
-
-    # 5b. Reject submission 1
-    detail.open_upload_activity(submission_id_1)
-    log.info("Dcp rejecting submission 1 (%s)", submission_id_1)
-    detail.reject("testing Reject")
-    assert_element_text(detail.status_label, "Rejected")
-    log.info("Assert submission 1 status is Rejected")
+        # 4. Download: filename prefix and CSV data rows vs UI table (all pages)
+        submission_name = detail.read_summary_header()["submission_name"]
+        detail.export_cross_validation_csv_and_verify(submission_name)
+        log.info("Assert Cross Validation CSV export for %s", submission_name)
+    finally:
+        # 5. Reject both so leftovers do not block TC26 (DS2 first, then DS1)
+        ids = [sid for sid in (submission_id_2, submission_id_1) if sid]
+        if ids:
+            if hub.role != "Dcp":
+                switch_user(hub, "Dcp")
+            for sid in ids:
+                try:
+                    log.info("Dcp rejecting submission %s", sid)
+                    detail.open_upload_activity(sid)
+                    detail.reject("testing Reject")
+                    assert_element_text(detail.status_label, "Rejected")
+                    log.info("Assert submission %s status is Rejected", sid)
+                except Exception:
+                    log.exception("TC40 cleanup: could not reject submission %s", sid)

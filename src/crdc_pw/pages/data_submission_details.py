@@ -691,10 +691,9 @@ class DataSubmissionDetailPage(BasePage):
         """Click CV export, check the CSV file name, and match data rows to the UI table.
 
         Katalon clickCrossValidationExportAndVerifyDownloadedFileName plus
-        verifyCrossValidationExportCsvRowCountMatchesUi. UI count is the current CV table page.
+        verifyCrossValidationExportCsvRowCountMatchesUi. UI count is every CV row
+        (50 per page, then Next), same as readCrossValidationResultsTableFromUI.
         """
-        self.wait_for_generic_table_settled()
-        ui_rows = self._loc(CV_TABLE_ROW).count()
         _EXPORT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
         with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
             self.cv_export_button.first.click()
@@ -705,6 +704,7 @@ class DataSubmissionDetailPage(BasePage):
             raise AssertionError(f"Cross Validation export: {problem}")
         dest = _EXPORT_DOWNLOAD_DIR / name
         download.save_as(dest)
+        ui_rows = self._count_cross_validation_table_rows()
         csv_rows = count_csv_data_rows_excluding_header(dest)
         if csv_rows != ui_rows:
             raise AssertionError(
@@ -712,6 +712,19 @@ class DataSubmissionDetailPage(BasePage):
             )
         log.info("Cross Validation export verified: %s (%s data rows)", name, csv_rows)
         return dest
+
+    def _count_cross_validation_table_rows(self) -> int:
+        """All CV data rows across pages (Katalon readCrossValidationResultsTableFromUI)."""
+        self.change_rows_per_page(_CV_ROWS_PER_PAGE)
+        total = 0
+        while True:
+            self.wait_for_generic_table_settled()
+            total += self._loc(CV_TABLE_ROW).count()
+            current, pages = self.read_current_page(), self.read_total_pages()
+            if current is None or pages is None or current >= pages:
+                break
+            self.go_to_next_page()
+        return total
 
     def _vr_node_filter_visible(self) -> bool:
         try:
