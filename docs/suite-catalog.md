@@ -34,7 +34,7 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 
 One file: `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py`. One Excel case: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08`.
 
-Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_NotCompatibleOnJenkins`, `CRDC_DebugSuite`.
+Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_DebugSuite`.
 
 ---
 
@@ -167,8 +167,8 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-3027/test_TC32_…CLIBadArchiveManifestFileSize.py` | DataFileUpload, Regression |
 | `CRDCDH-3027/test_TC33_…CLIArchiveManifestWrongColumns.py` | DataFileUpload, Regression |
 | `CRDCDH-3027/test_TC34_…CLIArchiveManifestMissingColumn.py` | DataFileUpload, Regression |
-| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
-| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
+| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression |
+| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
 
 ---
