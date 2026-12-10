@@ -11,7 +11,7 @@ Flow:
   2. Upload the data files with the CLI
   3. Reload, wait until Upload Activities has no Uploading row
   4. Upload Activities: Metadata batch of 1 Uploaded, Data File batch of 3 Uploaded
-  5. DocumentDB dataRecords count for this submission is > 0 (skipped when MongoUri is empty)
+  5. DocumentDB dataRecords count for this submission is > 0 (fails when MongoUri is empty)
 """
 
 from __future__ import annotations
@@ -60,9 +60,6 @@ def test_TC102_CRDCDH_1405_CLIBatchVerificationInUIDataFiles(hub: Hub) -> None:
 
     # 5. dataRecords exist for this submission (Katalon verifyRecordsExistInMongoForSubmission)
     submission_id = detail.submission_id_from_url()
-    if not hub.settings.mongo_uri or not hub.settings.mongo_database:
-        log.info("Skip dataRecords count; MongoUri empty")
-        return
     with Mongo(hub.settings) as mongo:
         n = mongo.count_data_records(submission_id)
         assert n > 0, (

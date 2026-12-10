@@ -4,7 +4,7 @@ Flow (this file):
   1. build_config for data file and metadata, and its validation
   2. write_config_file holds the token with owner-only permissions
   3. mask_token
-  4. cli_output_problems: good run, failure lines, missing lines, validation progress
+  4. cli_output_problems: good run, failure lines, missing lines, validation progress, crash checks without success lines
   5. run_uploader raises when the CLI folder is missing
   6. Options from the profile yaml, upload type, manifest and zip handling
   7. upload_files_via_cli copies the manifest files, builds the config, and checks the run (run_uploader is faked)
@@ -146,6 +146,14 @@ def test_empty_output_is_reported() -> None:
 def test_last_validation_progress_must_be_complete() -> None:
     output = _GOOD_OUTPUT + "2 out of 5 file(s) have been validated.\n"
     assert cli_output_problems(CliResult(0, output)) == ["CLI validated 2 out of 5 files (last progress line)"]
+
+
+def test_expect_validation_errors_skips_success_lines_but_still_flags_crashes() -> None:
+    invalid = "Found total 2 file(s) are invalid!\n"
+    assert cli_output_problems(CliResult(0, invalid), require_success_lines=False) == []
+    problems = cli_output_problems(CliResult(1, "Failed to upload files: found invalid file(s)!\n"), require_success_lines=False)
+    assert "CLI exit code 1" in problems
+    assert "CLI output contains 'Failed to upload files'" in problems
 
 
 def test_vendored_cli_is_present() -> None:
@@ -378,11 +386,11 @@ def test_upload_failed_run_raises_with_output(tmp_path: Path, monkeypatch: pytes
         upload_files_via_cli(_hub(_settings(SubmitterApiToken="tok")), "TC", "datafile", work_dir=tmp_path / "run")
 
 
-def test_upload_expect_validation_errors_returns_unchecked_result(
+def test_upload_expect_validation_errors_allows_missing_success_lines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _input_folder(tmp_path, "TC", "DataFiles", {"manifest.tsv": "x"})
-    monkeypatch.setattr(cli_uploader, "run_uploader", _FakeRun(CliResult(1, "found invalid file(s)")))
+    monkeypatch.setattr(cli_uploader, "run_uploader", _FakeRun(CliResult(0, "Found total 2 file(s) are invalid!")))
     upload = upload_files_via_cli(
         _hub(_settings(SubmitterApiToken="tok")),
         "TC",
@@ -390,7 +398,37 @@ def test_upload_expect_validation_errors_returns_unchecked_result(
         work_dir=tmp_path / "run",
         expect_validation_errors=True,
     )
-    assert upload.result.exit_code == 1
+    assert upload.result.exit_code == 0
+
+
+def test_upload_expect_validation_errors_still_fails_on_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _input_folder(tmp_path, "TC", "DataFiles", {"manifest.tsv": "x"})
+    monkeypatch.setattr(cli_uploader, "run_uploader", _FakeRun(CliResult(1, "Found total 2 file(s) are invalid!")))
+    with pytest.raises(AssertionError, match="CLI exit code 1"):
+        upload_files_via_cli(
+            _hub(_settings(SubmitterApiToken="tok")),
+            "TC",
+            "datafile",
+            work_dir=tmp_path / "run",
+            expect_validation_errors=True,
+        )
+
+
+def test_upload_expect_validation_errors_still_fails_on_failure_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _input_folder(tmp_path, "TC", "DataFiles", {"manifest.tsv": "x"})
+    monkeypatch.setattr(cli_uploader, "run_uploader", _FakeRun(CliResult(0, "Failed to upload files: can't get data file config!")))
+    with pytest.raises(AssertionError, match="CLI upload problems"):
+        upload_files_via_cli(
+            _hub(_settings(SubmitterApiToken="tok")),
+            "TC",
+            "datafile",
+            work_dir=tmp_path / "run",
+            expect_validation_errors=True,
+        )
 
 
 def test_upload_zip_files_need_archive_manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -431,7 +469,7 @@ def test_upload_can_leave_out_archive_manifest_when_errors_are_expected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _input_folder(tmp_path, "TC", "DataFiles", {"manifest.tsv": "x", "a.zip": "z", "zip-archive-manifest.tsv": "x"})
-    fake = _FakeRun(CliResult(1, "No archive manifest found for a.zip"))
+    fake = _FakeRun(CliResult(0, "No archive manifest found for a.zip"))
     monkeypatch.setattr(cli_uploader, "run_uploader", fake)
     upload_files_via_cli(
         _hub(_settings(SubmitterApiToken="tok")),
