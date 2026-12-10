@@ -10,7 +10,7 @@ This is a **plan**, not an implementation log. Mark a wave done here when the ca
 
 ## Why this suite next
 
-Smoke, Auxiliary, PBAC, and Data File Upload are on the marker. DSFlow is the leftover **GC Hub data-submission UI** that is not CLI-error oracles (those live on Data File Upload) and not the Excel VR runner (Data Validation). The 10 remaining cases reuse list/create, upload, validate, Data View, cross-validate, and Data Explorer pages that already exist.
+Smoke, Auxiliary, PBAC, and Data File Upload are on the marker. DSFlow is the leftover **GC Hub data-submission UI** that is not CLI-error oracles (those live on Data File Upload) and not the Excel VR runner (Data Validation). The remaining cases reuse list/create, upload, validate, Data View, cross-validate, and Data Explorer pages that already exist.
 
 **Do not treat Regression as a wave.** Every remainder case is also on Katalon `CRDC_Regression.ts`. Add `CRDC_Regression` when the case lands. Do not schedule `pytest -m CRDC_Regression` (shared-user PBAC trap; see the scoreboard).
 
@@ -20,7 +20,7 @@ Smoke, Auxiliary, PBAC, and Data File Upload are on the marker. DSFlow is the le
 
 Katalon `CRDC_DSFlow.ts` has **EnableAllPermissions** (suite setup, not a collected product case) plus **15** GC scripts.
 
-Playwright **done (correct membership):** 7.
+Playwright **done (correct membership):** 8.
 
 | Case | File | Also on (Katalon) |
 |---|---|---|
@@ -31,10 +31,11 @@ Playwright **done (correct membership):** 7.
 | 3026 TC201 Data Explorer metadata view | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke |
 | 1394 TC24 Release after Cross Validate | `CRDCDH-1394/test_TC24_…VerifyCrossValidationRelease.py` | Regression |
 | 1051 TC26 ongoing-study Release dialog | `CRDCDH-1051/test_TC26_…VerifyCrossValidationReleaseMessage.py` | Regression |
+| 1390 TC40 CV CSV export with issues | `CRDCDH-1390/test_TC40_…CrossValidationExportWithIssues.py` | Regression |
 
 **Wave 0 done:** `CRDCDH-1035/test_TC101_…` is Smoke + DataValidation + Regression (not DSFlow), matching Katalon.
 
-**Remainder:** 8 cases. All Katalon membership is **DSFlow + Regression** only (none on Smoke, DFU, or DV). Playwright markers for each new file: `CRDC_DSFlow` + `CRDC_Regression`.
+**Remainder:** 7 cases. All Katalon membership is **DSFlow + Regression** only (none on Smoke, DFU, or DV). Playwright markers for each new file: `CRDC_DSFlow` + `CRDC_Regression`.
 
 EnableAll stays suite setup (`ci/run_suite.sh` / local UI wrap). Do not collect it on `CRDC_DSFlow`. The local UI wraps DSFlow All the same way as Smoke (EnableAll, suite, EnableAll restore). A single DSFlow node from the dropdown skips the wrap, same as one Smoke or PBAC case.
 
@@ -81,7 +82,8 @@ Cleanup that Katalon already does and Playwright should keep: **Reject** leftove
 | Cross Validate + wait | `cross_validate_button` + `expect(…).to_be_enabled(timeout=300_000)` (TC25); `click_cross_validate` |
 | Release / Complete chrome | `click_release`, confirm Yes, `complete_button`, `complete_confirmation_yes` (PBAC confirm path) |
 | CV table vs expected TSV | `read_cross_validation_rows_for_peer`, `diff_cross_validation_rows` (TC25) |
-| VR export download + filename | `export_validation_results_and_verify_filename` (1035) — **pattern** for CV export, not the same button |
+| VR export download + filename | `export_validation_results_and_verify_filename` (1035) — VR timestamp names; not the CV helper |
+| CV export controls + CSV vs UI | `verify_cross_validation_export_controls`, `export_cross_validation_csv_and_verify` (Wave 1b; TC27 uses `enabled=False`) |
 | Data View select-all / delete / empty | Aux TC02 / TC05 on the detail page |
 | Tooltips | `verify_tooltip_on_hover` in `ui_helpers` |
 | Data Explorer list read | `DataExplorerListPage.read_table_rows` / headers (TC201) |
@@ -91,7 +93,7 @@ Cleanup that Katalon already does and Playwright should keep: **Reject** leftove
 **Gaps to add on pages (not in tests):**
 
 - List leftover guard and Release dialog locators (confirm / cancel / copy) are in as of Wave 1a.
-- Detail: Validation Type **Both** radio + select it after CLI upload (TC17); CV export button count / enabled / tooltip / download filename / CSV row count vs UI (TC40, TC27); Data View / VR export chrome counts + tooltips (TC15); Data View delete-button tooltip (TC14).
+- Detail: Validation Type **Both** radio + select it after CLI upload (TC17); CV export **disabled** path of the Wave 1b helpers plus empty CV body (TC27); Data View / VR export chrome counts + tooltips (TC15); Data View delete-button tooltip (TC14).
 - Mongo: `aggregate(collection, pipeline)`; optional `find_one` poll helper for TC23 Deleted status (Katalon `waitForRecordFromDataFile`, 60s).
 - Data Explorer list: raise rows-per-page when total > 20, paginate until all rows collected (TC202). `change_rows_per_page` already lives on `BasePage`.
 
@@ -115,7 +117,7 @@ Katalon note: leftover **Submitted** DS for `auto_program-cv` breaks this. Use t
 
 Does **not** run Cross Validate. Different message than a first-release-of-study dialog.
 
-### 1390 TC40 — Cross Validation CSV export (with issues)
+### 1390 TC40 — Cross Validation CSV export (with issues) — **ported (Wave 1b)**
 
 Same shape as **TC25**: Submitter creates two metadata-only DS on `AutomationQA_CV`, uploads the **TC25** pack into both, validate + submit each. Dcp opens DS2, Cross Validate, CV tab.
 
@@ -210,7 +212,7 @@ Shared: Dcp (or Submitter→Dcp), `AutomationQA_CV` / dedicated 3138 study, Rele
 | Part | Cases | Why this slice |
 |---|---|---|
 | **1a — done** | TC24, TC26 | Release disabled→enabled (unique program); ongoing-study dialog + reject. Leftover guard on the list page. |
-| **1b** | TC40 | TC25 clone + CV export download. Reuse 1035 download pattern. |
+| **1b — done** | TC40 | TC25 clone + CV export download. Reuse 1035 download pattern. |
 | **1c** | TC27 | Released→Completed, empty CV table, export **disabled**. Reuse leftover guard. |
 
 1a can land without export helpers. 1b/1c share export locators (enabled vs disabled). 1c needs Complete.
@@ -256,7 +258,7 @@ Local check after a wave: `pytest -m CRDC_DSFlow -k '<TC>'` then `bash ci/run_su
 | Wave | Add |
 |---|---|
 | 1a — done | Release dialog properties; leftover guard on the list page |
-| 1b | CV export: count 2, enabled, tooltip, download name, CSV rows vs table |
+| 1b — done | CV export: count 2, enabled, tooltip, download name, CSV rows vs table |
 | 1c | Complete wait-for-status if not already; empty CV body text; export **disabled** path of 1b helpers |
 | 2 | `validation_type_both_radio`; select Both after `wait_for_upload_activities_no_uploading` |
 | 3 | Data View export count + aria-label tooltip; VR export tooltip (1035 has enabled/download, not this copy); Data View delete tooltip |
