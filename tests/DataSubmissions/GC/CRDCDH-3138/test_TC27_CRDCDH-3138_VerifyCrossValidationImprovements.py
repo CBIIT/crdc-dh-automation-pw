@@ -4,15 +4,16 @@
 like TC26). Katalon Admin editPbacPermissions is omitted (EnableAll / existing Dcp perms).
 No ValidationReport. Does not download the CV CSV.
 
-Do not Cross Validate DS A. Do not wait for CV table rows on B (empty table).
+Do not Cross Validate DS A. Do not wait for CV table rows on B (empty table). Wait
+for B's Cross Validate button to disable then enable again (job done, 5 min).
 
 Flow:
   1. Fail if Submitted or Released submissions already exist for AutomationQA_CV-CRDCDH-3138
   2. DS A: New GC metadata-only, TC27 pack, validate, submit, Release + Confirm Release
-  3. DS B: same pack, validate, submit, Cross Validate
+  3. DS B: same pack, validate, submit, Cross Validate, wait for the job (button, not rows)
   4. Complete DS A
   5. DS B: Release disabled, Validate, empty CV table, export disabled, then Release enabled
-  6. Reject DS B so the next run can start
+  6. Reject DS B; if A is still Submitted or Released, reject A too (leave Completed A)
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ pytestmark = [pytest.mark.CRDC_DSFlow, pytest.mark.CRDC_Regression]
 def test_TC27_CRDCDH_3138_VerifyCrossValidationImprovements(hub: Hub) -> None:
     ds_list = DataSubmissionsListPage(hub)
     detail = DataSubmissionDetailPage(hub)
+    submission_id_a = None
     submission_id_b = None
     try:
         # 1. Leftover Submitted/Released DS on this study would block Release / empty CV
@@ -58,16 +60,16 @@ def test_TC27_CRDCDH_3138_VerifyCrossValidationImprovements(hub: Hub) -> None:
         log.info("Created submission A: %s", name_a)
         detail.upload_folder(TC_PACK)
         detail.click_validate()
+        submission_id_a = detail.submission_id_from_url()
         detail.click_submit_for_review()
         detail.wait_loading_spinner_gone()
         detail.click_release()
         expect(detail.confirm_release_button.first).to_be_enabled(timeout=30_000)
         detail.confirm_release_button.first.click()
         expect(detail.status_label).to_have_text("Released", timeout=30_000)
-        submission_id_a = detail.submission_id_from_url()
         log.info("Released submission A: %s (%s)", name_a, submission_id_a)
 
-        # 3. DS B: same pack, validate, submit, Cross Validate (do not wait for rows)
+        # 3. DS B: same pack, validate, submit, Cross Validate (wait for job, not rows)
         ds_list.open()
         name_b = ds_list.create_data_submission(
             "New", "metadata only", "GC", DS_AUTOMATION_STUDY_CV_3138
@@ -75,12 +77,17 @@ def test_TC27_CRDCDH_3138_VerifyCrossValidationImprovements(hub: Hub) -> None:
         log.info("Created submission B: %s", name_b)
         detail.upload_folder(TC_PACK)
         detail.click_validate()
+        submission_id_b = detail.submission_id_from_url()
         detail.click_submit_for_review()
         detail.wait_loading_spinner_gone()
-        expect(detail.cross_validate_button.first).to_be_enabled(timeout=30_000)
-        detail.cross_validate_button.first.click()
-        submission_id_b = detail.submission_id_from_url()
-        log.info("Cross Validated submission B: %s (%s)", name_b, submission_id_b)
+        cv = detail.cross_validate_button.first
+        expect(cv).to_be_enabled(timeout=30_000)
+        cv.click()
+        # Katalon clickCrossValidateButton: wait until CrossValidate-Btn is not disabled (5 min).
+        # Wait for disabled first so a still-idle enabled button is not treated as finished.
+        expect(cv).to_be_disabled(timeout=30_000)
+        expect(cv).to_be_enabled(timeout=300_000)
+        log.info("Cross-validation finished for submission B: %s (%s)", name_b, submission_id_b)
 
         # 4. Complete DS A
         detail.open_upload_activity(submission_id_a)
@@ -99,7 +106,7 @@ def test_TC27_CRDCDH_3138_VerifyCrossValidationImprovements(hub: Hub) -> None:
         assert_button_enabled(detail.release_button, True)
         log.info("Assert Release is enabled on submission B")
     finally:
-        # 6. Reject B so the leftover guard can pass on the next run
+        # 6. Reject B; reject A only if it still blocks the leftover guard
         if submission_id_b:
             try:
                 log.info("Dcp rejecting submission B (%s)", submission_id_b)
@@ -109,3 +116,26 @@ def test_TC27_CRDCDH_3138_VerifyCrossValidationImprovements(hub: Hub) -> None:
                 log.info("Assert submission B status is Rejected")
             except Exception:
                 log.exception("TC27 cleanup: could not reject submission %s", submission_id_b)
+        if submission_id_a:
+            try:
+                detail.open_upload_activity(submission_id_a)
+                status = " ".join((detail.status_label.inner_text() or "").split())
+                if status in ("Submitted", "Released"):
+                    log.info(
+                        "TC27 cleanup: rejecting submission A (%s) status %s",
+                        submission_id_a,
+                        status,
+                    )
+                    detail.reject(REJECT_COMMENT)
+                    assert_element_text(detail.status_label, "Rejected")
+                    log.info("Assert submission A status is Rejected")
+                else:
+                    log.info(
+                        "TC27 cleanup: leaving submission A (%s) status %s",
+                        submission_id_a,
+                        status,
+                    )
+            except Exception:
+                log.exception(
+                    "TC27 cleanup: could not clean up submission A %s", submission_id_a
+                )
