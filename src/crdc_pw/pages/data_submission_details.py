@@ -670,7 +670,7 @@ class DataSubmissionDetailPage(BasePage):
         self.open_cross_validation_results()
         self._loc(CV_TABLE_ROW).first.wait_for(state="visible", timeout=timeout_ms)
 
-    def verify_cross_validation_export_chrome(self, *, enabled: bool, tooltip: str) -> None:
+    def verify_cross_validation_export_controls(self, *, enabled: bool, tooltip: str) -> None:
         """Two export controls; first is enabled or disabled; hover tooltip equals tooltip.
 
         Katalon verifyElementCount 2, verifyButtonEnabled, verifyTooltipOnHover on the CV tab.
@@ -685,7 +685,7 @@ class DataSubmissionDetailPage(BasePage):
         else:
             expect(buttons.first).to_be_disabled()
         verify_tooltip_on_hover_page(self, self.cv_export_tooltip.first, tooltip)
-        log.info("Cross Validation export chrome: count=2 enabled=%s", enabled)
+        log.info("Cross Validation export controls: count=2 enabled=%s", enabled)
 
     def export_cross_validation_csv_and_verify(self, submission_name: str, *, timeout_s: float = 60) -> Path:
         """Click CV export, check the CSV file name, and match data rows to the UI table.

@@ -83,7 +83,7 @@ Cleanup that Katalon already does and Playwright should keep: **Reject** leftove
 | Release / Complete chrome | `click_release`, confirm Yes, `complete_button`, `complete_confirmation_yes` (PBAC confirm path) |
 | CV table vs expected TSV | `read_cross_validation_rows_for_peer`, `diff_cross_validation_rows` (TC25) |
 | VR export download + filename | `export_validation_results_and_verify_filename` (1035) — VR timestamp names; not the CV helper |
-| CV export chrome + CSV vs UI | `verify_cross_validation_export_chrome`, `export_cross_validation_csv_and_verify` (Wave 1b; TC27 uses `enabled=False`) |
+| CV export controls + CSV vs UI | `verify_cross_validation_export_controls`, `export_cross_validation_csv_and_verify` (Wave 1b; TC27 uses `enabled=False`) |
 | Data View select-all / delete / empty | Aux TC02 / TC05 on the detail page |
 | Tooltips | `verify_tooltip_on_hover` in `ui_helpers` |
 | Data Explorer list read | `DataExplorerListPage.read_table_rows` / headers (TC201) |

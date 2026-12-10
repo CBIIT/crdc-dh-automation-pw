@@ -2,7 +2,7 @@
 
 `hub` starts signed in as Submitter; Dcp is reached with switch_user.
 No ValidationReport. Does not compare the CV table to the TC25 expected TSV (the Katalon
-script body only checks export chrome and CSV vs UI row count).
+script body only checks export controls and CSV vs UI row count).
 
 Flow:
   1. Submitter creates two GC metadata-only submissions on autoQA - AutomationQA_CV,
@@ -70,8 +70,8 @@ def test_TC40_CRDCDH_1390_CrossValidationExportWithIssues(hub: Hub) -> None:
     detail.wait_for_cross_validation_table_rows()
     log.info("Cross Validation table has rows for submission 2")
 
-    # 3. Export chrome: two buttons, enabled, tooltip
-    detail.verify_cross_validation_export_chrome(enabled=True, tooltip=CV_EXPORT_TOOLTIP)
+    # 3. Export controls: two buttons, enabled, tooltip
+    detail.verify_cross_validation_export_controls(enabled=True, tooltip=CV_EXPORT_TOOLTIP)
 
     # 4. Download: filename prefix and CSV data rows vs UI table
     submission_name = detail.read_summary_header()["submission_name"]
