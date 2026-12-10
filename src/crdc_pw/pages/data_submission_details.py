@@ -17,14 +17,16 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
-from crdc_pw.utils.ui_helpers import wait_for_button_stable
+from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page, wait_for_button_stable
 from crdc_pw.utils.validation_results import (
     CrossValidationRow,
+    check_cv_export_filename,
+    check_export_filename,
+    count_csv_data_rows_excluding_header,
     diff_error_details_dialog_issues,
     diff_upload_errors,
     diff_validation_results,
     expected_error_detail_issues_for_row,
-    check_export_filename,
     find_expected_validation_results_tsv,
     list_nodes_from_expected_validation_results_folder,
     list_tsv_files_and_nodes_for_tc,
@@ -146,6 +148,10 @@ HISTORY_ITEM0_STATUS = "CRDC/AILocators/DataSubmissions/HistoryDialog/Item0-Stat
 CV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/CrossValidation-Tab"
 CV_TABLE = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table"
 CV_TABLE_ROW = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-DataRow"
+CV_EXPORT = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidation-Btn"
+CV_EXPORT_TOOLTIP = (
+    "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidationTooltip"
+)
 _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
 
@@ -233,6 +239,16 @@ class DataSubmissionDetailPage(BasePage):
     def cross_validate_button(self) -> Locator:
         """Cross Validate button in the validation controls."""
         return self._loc(_CROSS_VALIDATE)
+
+    @property
+    def cv_export_button(self) -> Locator:
+        """Export on the Cross Validation Results toolbar (top and bottom instances)."""
+        return self._loc(CV_EXPORT)
+
+    @property
+    def cv_export_tooltip(self) -> Locator:
+        """Hover target for the Cross Validation export tooltip."""
+        return self._loc(CV_EXPORT_TOOLTIP)
 
     @property
     def complete_button(self) -> Locator:
@@ -642,6 +658,59 @@ class DataSubmissionDetailPage(BasePage):
         dest = _EXPORT_DOWNLOAD_DIR / name
         download.save_as(dest)
         log.info("Validation Results export verified: %s", name)
+        return dest
+
+    def open_cross_validation_results(self) -> None:
+        """Cross Validation Results tab, then wait for the loading spinner."""
+        self._loc(CV_TAB).first.click()
+        self.wait_loading_spinner_gone()
+
+    def wait_for_cross_validation_table_rows(self, *, timeout_ms: int = 300_000) -> None:
+        """Open the CV tab and wait until a data row is visible (job finished with issues)."""
+        self.open_cross_validation_results()
+        self._loc(CV_TABLE_ROW).first.wait_for(state="visible", timeout=timeout_ms)
+
+    def verify_cross_validation_export_chrome(self, *, enabled: bool, tooltip: str) -> None:
+        """Two export controls; first is enabled or disabled; hover tooltip equals tooltip.
+
+        Katalon verifyElementCount 2, verifyButtonEnabled, verifyTooltipOnHover on the CV tab.
+        """
+        buttons = self.cv_export_button
+        buttons.first.wait_for(state="visible")
+        n = buttons.count()
+        if n != 2:
+            raise AssertionError(f"Cross Validation export buttons: expected 2, found {n}")
+        if enabled:
+            expect(buttons.first).to_be_enabled()
+        else:
+            expect(buttons.first).to_be_disabled()
+        verify_tooltip_on_hover_page(self, self.cv_export_tooltip.first, tooltip)
+        log.info("Cross Validation export chrome: count=2 enabled=%s", enabled)
+
+    def export_cross_validation_csv_and_verify(self, submission_name: str, *, timeout_s: float = 60) -> Path:
+        """Click CV export, check the CSV file name, and match data rows to the UI table.
+
+        Katalon clickCrossValidationExportAndVerifyDownloadedFileName plus
+        verifyCrossValidationExportCsvRowCountMatchesUi. UI count is the current CV table page.
+        """
+        self.wait_for_generic_table_settled()
+        ui_rows = self._loc(CV_TABLE_ROW).count()
+        _EXPORT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
+            self.cv_export_button.first.click()
+        download = download_info.value
+        name = download.suggested_filename or ""
+        problem = check_cv_export_filename(name, submission_name)
+        if problem:
+            raise AssertionError(f"Cross Validation export: {problem}")
+        dest = _EXPORT_DOWNLOAD_DIR / name
+        download.save_as(dest)
+        csv_rows = count_csv_data_rows_excluding_header(dest)
+        if csv_rows != ui_rows:
+            raise AssertionError(
+                f"Cross Validation export: UI had {ui_rows} row(s), CSV has {csv_rows} data row(s) in {name}"
+            )
+        log.info("Cross Validation export verified: %s (%s data rows)", name, csv_rows)
         return dest
 
     def _vr_node_filter_visible(self) -> bool:
