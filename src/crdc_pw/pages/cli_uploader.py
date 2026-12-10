@@ -240,12 +240,14 @@ def run_uploader(
     return CliResult(exit_code=completed.returncode, output=output)
 
 
-def cli_output_problems(result: CliResult) -> list[str]:
-    """What is wrong with a CLI run that was meant to succeed; empty means it is fine.
+def cli_output_problems(result: CliResult, *, require_success_lines: bool = True) -> list[str]:
+    """What is wrong with a CLI run; empty means it is fine.
 
-    Checks the exit code, the failure lines the CLI prints even when it exits 0, the success lines
-    (Katalon only warned about these), and that the last "X out of Y file(s) have been validated"
-    line shows X equal to Y.
+    Always checks the exit code, empty output, and the failure lines the CLI prints even when it
+    exits 0. With require_success_lines (a run that was meant to succeed) also checks the success
+    lines (Katalon only warned about these) and that the last "X out of Y file(s) have been
+    validated" line shows X equal to Y. Without it, those are skipped so a run that found invalid
+    files can still pass the crash checks.
     """
     problems: list[str] = []
     if result.exit_code != 0:
@@ -256,6 +258,8 @@ def cli_output_problems(result: CliResult) -> list[str]:
     for marker in FAILURE_MARKERS:
         if marker in result.output:
             problems.append(f"CLI output contains {marker!r}")
+    if not require_success_lines:
+        return problems
     for text in REQUIRED_OUTPUT:
         if text not in result.output:
             problems.append(f"CLI output does not contain {text!r}")
@@ -413,9 +417,11 @@ def upload_files_via_cli(
     CLI reports the missing archive manifest (see _prepare_manifests).
 
     By default the run must succeed (see cli_output_problems) or this raises AssertionError. With
-    expect_validation_errors the CLI output is returned unchecked, for tests that assert the error
-    messages themselves (verify_cli_error_messages). Katalon also refreshes the page after the
-    upload; callers that look at the UI afterwards should reload it.
+    expect_validation_errors the success lines are not required (invalid files never print them),
+    but a non-zero exit and the failure markers still fail the test, as Katalon did for cases that
+    did not pass expectValidationErrors (TC13, TC100). The per-file messages are asserted by
+    verify_cli_error_messages. Katalon also refreshes the page after the upload; callers that look
+    at the UI afterwards should reload it.
     """
     settings = hub.settings
     upload_type = normalize_upload_type(data_type)
@@ -451,8 +457,10 @@ def upload_files_via_cli(
     )
     cli_work_dir = work_dir / "cli"
     result = run_uploader(config, cli_work_dir)
-    if not expect_validation_errors:
-        problems = cli_output_problems(result)
-        assert not problems, "CLI upload problems:\n" + "\n".join(problems) + f"\nOutput:\n{result.output}"
+    problems = cli_output_problems(result, require_success_lines=not expect_validation_errors)
+    assert not problems, "CLI upload problems:\n" + "\n".join(problems) + f"\nOutput:\n{result.output}"
+    if expect_validation_errors:
+        log.info("Assert CLI did not crash; per-file errors are checked separately")
+    else:
         log.info("Assert CLI upload succeeded")
     return CliUpload(result=result, data_dir=data_dir, manifest=manifest, cli_work_dir=cli_work_dir)
