@@ -153,6 +153,7 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-1051/test_TC26_…VerifyCrossValidationReleaseMessage.py` | DSFlow, Regression |
 | `CRDCDH-1394/test_TC24_…VerifyCrossValidationRelease.py` | DSFlow, Regression |
 | `CRDCDH-1390/test_TC40_…CrossValidationExportWithIssues.py` | DSFlow, Regression |
+| `CRDCDH-3138/test_TC27_…VerifyCrossValidationImprovements.py` | DSFlow, Regression |
 | `CRDCDH-514/test_TC06_…VerifyFullDataSubmissionHistory.py` | Smoke, DSFlow |
 | `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-887/test_TC101_…ColumnRequiredBatchErrors.py` | Smoke, DataValidation, Regression |
@@ -217,7 +218,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 1035 TC101, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107, 1394 TC24, 1051 TC26, 1390 TC40.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 1035 TC101, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107, 1394 TC24, 1051 TC26, 1390 TC40, 3138 TC27.
 
 ```bash
 pytest -m CRDC_Regression
