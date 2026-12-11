@@ -114,7 +114,8 @@ VALIDATION_TARGET_NEW = (
 SUMMARY_COLLABORATORS_BTN = "CRDC/AILocators/DataSubmissions/Detail/Summary/Collaborators-Btn"
 SUMMARY_HEADER_ROOT = "CRDC/AILocators/DataSubmissions/Detail/Summary/SummaryHeader-Root"
 _TRUNCATED = 15
-_UPLOAD_MS = 60_000
+# Katalon uploadFolder waits up to 180s for Uploading-Text to disappear.
+_UPLOAD_MS = 180_000
 # CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
 _UA_NO_UPLOADING_MS = 120_000
 # PBAC single-TSV upload (Katalon uploadMetadataUI parity) — longer than upload_folder.
@@ -473,7 +474,7 @@ class DataSubmissionDetailPage(BasePage):
         return "concat(" + ", \"'\", ".join(f"'{p}'" for p in parts) + ")"
 
     def upload_folder(self, tc_name: str, root: Path | None = None) -> None:
-        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (skips expected-ValidationResults)."""
+        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (up to 180s; skips expected-ValidationResults)."""
         files, _nodes = list_tsv_files_and_nodes_for_tc(tc_name, root=root or repo_root())
         if not files:
             return
