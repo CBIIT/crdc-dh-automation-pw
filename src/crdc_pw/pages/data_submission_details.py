@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Mapping
@@ -17,7 +18,11 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
-from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page, wait_for_button_stable
+from crdc_pw.utils.ui_helpers import (
+    assert_button_selected,
+    verify_tooltip_on_hover_page,
+    wait_for_button_stable,
+)
 from crdc_pw.utils.validation_results import (
     CrossValidationRow,
     check_cv_export_filename,
@@ -105,6 +110,9 @@ VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Va
 VALIDATION_TYPE_METADATA = (
     "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-Metadata-RadioBtn"
 )
+VALIDATION_TYPE_BOTH = (
+    "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-Both-RadioBtn"
+)
 VALIDATION_TARGET_ALL = (
     "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationTarget-AllUploadedData-RadioBtn"
 )
@@ -118,6 +126,10 @@ _TRUNCATED = 15
 _UPLOAD_MS = 180_000
 # CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
 _UA_NO_UPLOADING_MS = 120_000
+# Katalon selectValidationTypeBoth: waitUntilNoBatchUploading(180, 10).
+_UA_BOTH_NO_UPLOADING_MS = 180_000
+_UA_BOTH_STABLE_MS = 10_000
+_UA_POLL_MS = 150
 # PBAC single-TSV upload (Katalon uploadMetadataUI parity) — longer than upload_folder.
 _PBAC_UPLOAD_HIDDEN_MS = 120_000
 _PBAC_VALIDATE_ENABLE_S = 120
@@ -212,6 +224,11 @@ class DataSubmissionDetailPage(BasePage):
     def validation_type_metadata_radio(self) -> Locator:
         """Validation Type: Metadata."""
         return self._loc(VALIDATION_TYPE_METADATA)
+
+    @property
+    def validation_type_both_radio(self) -> Locator:
+        """Validation Type: Both (metadata and data files)."""
+        return self._loc(VALIDATION_TYPE_BOTH)
 
     @property
     def validation_target_all_radio(self) -> Locator:
@@ -489,6 +506,22 @@ class DataSubmissionDetailPage(BasePage):
             pass
         uploading.wait_for(state="hidden", timeout=_UPLOAD_MS)
         log.info("Upload finished for %s (%s files)", tc_name, len(files))
+
+    def select_validation_type_both(self) -> None:
+        """Wait until Upload Activities is not Uploading, then click Validation Type Both.
+
+        Katalon selectValidationTypeBoth: waitUntilNoBatchUploading(180, 10) then a native
+        click. A data-file CLI run creates two batches; a single Uploading-gone check can
+        return in the gap. Playwright click, not JS (JS succeeds on a disabled radio).
+        """
+        self.wait_for_upload_activities_no_uploading(
+            timeout_ms=_UA_BOTH_NO_UPLOADING_MS, stable_ms=_UA_BOTH_STABLE_MS
+        )
+        btn = self.validation_type_both_radio.first
+        expect(btn).to_be_enabled(timeout=30_000)
+        btn.click()
+        assert_button_selected(self.validation_type_both_radio, True)
+        log.info("Validation Type Both is selected")
 
     def click_validate(self) -> None:
         """Click Validate, wait until disabled then enabled again (Katalon up to 5 minutes)."""
@@ -987,24 +1020,46 @@ class DataSubmissionDetailPage(BasePage):
         return None
 
     def wait_for_upload_activities_no_uploading(
-        self, timeout_ms: int = _UA_NO_UPLOADING_MS
+        self, timeout_ms: int = _UA_NO_UPLOADING_MS, *, stable_ms: int = 0
     ) -> None:
         """Poll until no Upload Activities Status is Uploading.
 
         CLI batches can stay Uploading after the CLI process exits. Default 120s, same as
         Katalon waitForUploadActivitiesTableNoUploading. Call after a page reload when the
         test looks at Upload Activities after a CLI upload.
+
+        stable_ms (Katalon waitUntilNoBatchUploading) requires Uploading to stay gone that
+        long so a second batch cannot appear in the gap. Default 0 keeps TC11/TC102 waits.
         """
-        self._poll_until(
-            lambda: self._upload_activities_uploading_problem() is None,
-            timeout_ms=timeout_ms,
+        deadline = time.monotonic() + timeout_ms / 1000
+        clear_since: float | None = None
+        last_problem: str | None = None
+        while time.monotonic() < deadline:
+            last_problem = self._upload_activities_uploading_problem()
+            if last_problem is None:
+                if stable_ms <= 0:
+                    log.info("Upload Activities: no Uploading status")
+                    return
+                if clear_since is None:
+                    clear_since = time.monotonic()
+                elif (time.monotonic() - clear_since) * 1000 >= stable_ms:
+                    log.info(
+                        "Upload Activities: no Uploading status for %.0fs",
+                        stable_ms / 1000,
+                    )
+                    return
+            else:
+                clear_since = None
+            self.page.wait_for_timeout(_UA_POLL_MS)
+        last_problem = self._upload_activities_uploading_problem()
+        detail = last_problem or (
+            f"Uploading cleared but did not stay gone for {stable_ms / 1000:.0f}s"
+            if stable_ms
+            else "still Uploading"
         )
-        problem = self._upload_activities_uploading_problem()
-        if problem:
-            raise AssertionError(
-                f"Upload Activities still Uploading after {timeout_ms / 1000:.0f}s: {problem}"
-            )
-        log.info("Upload Activities: no Uploading status")
+        raise AssertionError(
+            f"Upload Activities still Uploading after {timeout_ms / 1000:.0f}s: {detail}"
+        )
 
     def verify_upload_activities_batch_row(
         self, batch_type: str, expected_file_count: int, expected_status: str
