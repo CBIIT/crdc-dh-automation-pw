@@ -11,10 +11,11 @@ Flow:
   2. Upload the data files with the CLI. The manifest has invalid file_id values, so the CLI
      finds invalid files
   3. The CLI's upload report has, for each file, the errors in CRDCDH-1405_TC100/expected/*.tsv
-  4. DocumentDB dataRecords count for this submission is 0 (skipped when MongoUri is empty)
+  4. DocumentDB dataRecords count for this submission is 0 (fails when MongoUri is empty)
 
-Differences from Katalon: it only logged a warning when the CLI output lacked the success lines, and it
-did not say so; here the upload is told to expect validation errors, and step 3 is the check.
+Differences from Katalon: it only logged a warning when the CLI output lacked the success lines. Here
+the upload is told to expect validation errors so those lines are not required; a non-zero exit and
+the CLI failure markers still fail the test, as Katalon did. Step 3 is the per-file check.
 """
 
 from __future__ import annotations
@@ -59,9 +60,6 @@ def test_TC100_CRDCDH_1405_CLIInvalidFileIdFormatGC(hub: Hub) -> None:
 
     # 4. No dataRecords for this submission (Katalon verifyNoRecordsInMongoForSubmission)
     submission_id = detail.submission_id_from_url()
-    if not hub.settings.mongo_uri or not hub.settings.mongo_database:
-        log.info("Skip dataRecords count; MongoUri empty")
-        return
     with Mongo(hub.settings) as mongo:
         n = mongo.count_data_records(submission_id)
         assert n == 0, (

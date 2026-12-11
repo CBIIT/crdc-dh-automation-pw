@@ -7,6 +7,7 @@ Flow:
   2. GC mappings sheet has diagnosis → study_diagnosis_id
   3. TC08 expected TSV loads Error / Invalid integer value rows
   4. Matching UI rows Pass; missing, extra, or wrong issue Fail
+  5. CV export filename is {name}-cross-validation-results-YYYY-MM-DD.csv; CSV data rows skip the header
 """
 
 from __future__ import annotations
@@ -20,7 +21,9 @@ from crdc_pw.utils.validation_results import (
     diff_validation_results,
     expected_upload_errors_dir,
     expected_error_detail_issues_for_row,
+    check_cv_export_filename,
     check_export_filename,
+    count_csv_data_rows_excluding_header,
     find_expected_validation_results_tsv,
     list_nodes_from_expected_validation_results_folder,
     list_tsv_files_and_nodes_for_tc,
@@ -355,6 +358,31 @@ def test_normalize_submission_name_for_export() -> None:
     assert normalize_submission_name_for_export("  My DS: name_1! ") == "My-DS-name1"
     assert normalize_submission_name_for_export("auto-test_20261117_12edbf") == "auto-test2026111712edbf"
     assert normalize_submission_name_for_export(None) == ""
+
+
+def test_check_cv_export_filename_accepts_valid_names() -> None:
+    """CV export names use -cross-validation-results-YYYY-MM-DD.csv, not the VR timestamp form."""
+    name = "auto-test20260309142645-cross-validation-results-2026-03-09.csv"
+    assert check_cv_export_filename(name) is None
+    assert check_cv_export_filename(name, "auto-test_20260309_142645") is None
+
+
+def test_check_cv_export_filename_rejects_vr_pattern_and_bad_prefix() -> None:
+    """A Validation Results timestamp name is not a CV export; prefix must match when given."""
+    vr = "auto-test20260309142645-2026-03-09T151725.csv"
+    assert "does not match" in (check_cv_export_filename(vr) or "")
+    problem = check_cv_export_filename(
+        "other-name-cross-validation-results-2026-03-09.csv", "auto-test_2026"
+    )
+    assert problem is not None and "does not start with" in problem
+
+
+def test_count_csv_data_rows_excluding_header() -> None:
+    """Header is not counted; quoted commas stay one row; blank lines are skipped."""
+    text = 'a,b\n1,"x,y"\n2,z\n\n'
+    assert count_csv_data_rows_excluding_header(text) == 2
+    assert count_csv_data_rows_excluding_header("") == 0
+    assert count_csv_data_rows_excluding_header("only-header\n") == 0
 
 
 # --- Cross Validation Results (Katalon verifyCrossValidationResultsVsExpected) ---

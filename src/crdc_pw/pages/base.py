@@ -223,8 +223,19 @@ class BasePage:
         nodeType="study"). Use it where a click triggers a fetch and the next step must not run
         before it returns. The click must really send that request, or the wait times out.
         """
-        with self.page.expect_response(lambda response: _is_graphql_op(response, operation, variables)):
+        with self.expect_graphql(operation, **variables):
             target.click()
+
+    def expect_graphql(self, operation: str, **variables: Any):
+        """Wait for a Hub GraphQL response after the action in the with-block.
+
+        Same match as click_and_wait_for_graphql (operationName plus optional variables).
+        Use it when the trigger is not a click (for example a debounced fill).
+        """
+        return self.page.expect_response(
+            lambda response: _is_graphql_op(response, operation, variables),
+            timeout=self.DEFAULT_MS,
+        )
 
     def _wait_for_snackbar_gone(self, snackbar: Locator) -> None:
         """Probe for the snackbar, then wait until it is gone.

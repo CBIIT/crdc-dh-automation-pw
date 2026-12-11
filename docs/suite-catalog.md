@@ -34,7 +34,7 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 
 One file: `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py`. One Excel case: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08`.
 
-Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_NotCompatibleOnJenkins`, `CRDC_DebugSuite`.
+Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_DebugSuite`.
 
 ---
 
@@ -93,7 +93,7 @@ pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4
 | CRDCDH-1163 TC16 DCP after submit | `tests/DataSubmissions/GC/CRDCDH-1163/test_TC16_CRDCDH-1163_DCPValidationAfterSubmissionSubmittedMetadata.py` | DSFlow |
 | CRDCDH-1051 TC25 cross validation | `tests/DataSubmissions/GC/CRDCDH-1051/test_TC25_CRDCDH-1051_VerifyDcpCrossValidation.py` | DSFlow, DataValidation |
 | CRDCDH-514 TC06 history | `tests/DataSubmissions/GC/CRDCDH-514/test_TC06_CRDCDH-514_VerifyFullDataSubmissionHistory.py` | DSFlow |
-| CRDCDH-1035 TC101 VR export | `tests/DataSubmissions/GC/CRDCDH-1035/test_TC101_CRDCDH-1035_VerifyValidationResultsExportAllRoles.py` | DSFlow |
+| CRDCDH-1035 TC101 VR export | `tests/DataSubmissions/GC/CRDCDH-1035/test_TC101_CRDCDH-1035_VerifyValidationResultsExportAllRoles.py` | DataValidation, Regression |
 | CRDCDH-887 TC101 batch errors | `tests/DataSubmissions/GC/CRDCDH-887/test_TC101_CRDCDH-887_ColumnRequiredBatchErrors.py` | DataValidation, Regression |
 | CRDCDH-2864 TC102 composite id | `tests/DataSubmissions/GC/CRDCDH-2864/test_TC102_CRDCDH-2864_BatchErrorsCompositeIdRequiredProperty.py` | DataValidation, Regression |
 | CRDCDH-1405 TC101 CLI final manifest | `tests/DataSubmissions/GC/CRDCDH-1405/test_TC101_CRDCDH-1405_CLINoFileIdVerifyFinalManifest.py` | DataFileUpload, Regression |
@@ -150,8 +150,12 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-1163/test_TC16_…DCPValidationAfterSubmissionSubmittedMetadata.py` | Smoke, DSFlow |
 | `CRDCDH-1051/test_TC25_…VerifyDcpCrossValidation.py` | Smoke, DSFlow, DataValidation |
+| `CRDCDH-1051/test_TC26_…VerifyCrossValidationReleaseMessage.py` | DSFlow, Regression |
+| `CRDCDH-1394/test_TC24_…VerifyCrossValidationRelease.py` | DSFlow, Regression |
+| `CRDCDH-1390/test_TC40_…CrossValidationExportWithIssues.py` | DSFlow, Regression |
+| `CRDCDH-3138/test_TC27_…VerifyCrossValidationImprovements.py` | DSFlow, Regression |
 | `CRDCDH-514/test_TC06_…VerifyFullDataSubmissionHistory.py` | Smoke, DSFlow |
-| `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DSFlow |
+| `CRDCDH-1035/test_TC101_…VerifyValidationResultsExportAllRoles.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-887/test_TC101_…ColumnRequiredBatchErrors.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-2864/test_TC102_…BatchErrorsCompositeIdRequiredProperty.py` | Smoke, DataValidation, Regression |
 | `CRDCDH-1405/test_TC101_…CLINoFileIdVerifyFinalManifest.py` | Smoke, DataFileUpload, Regression |
@@ -164,15 +168,15 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-3027/test_TC32_…CLIBadArchiveManifestFileSize.py` | DataFileUpload, Regression |
 | `CRDCDH-3027/test_TC33_…CLIArchiveManifestWrongColumns.py` | DataFileUpload, Regression |
 | `CRDCDH-3027/test_TC34_…CLIArchiveManifestMissingColumn.py` | DataFileUpload, Regression |
-| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
-| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression (Katalon NotCompatibleOnJenkins) |
+| `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression |
+| `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
 
 ---
 
 ## `CRDC_DataValidation` / `CRDC_DataValidation_Excel`
 
-Excel/TSV runner: both Excel markers. Also **887, 2864, 1051** carry `CRDC_DataValidation` without the `_Excel` marker.
+Excel/TSV runner: both Excel markers. Also **887, 2864, 1051, 1035** carry `CRDC_DataValidation` without the `_Excel` marker.
 
 ```bash
 pytest tests/DataValidation -m CRDC_DataValidation_Excel
@@ -214,7 +218,7 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 1035 TC101, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107, 1394 TC24, 1051 TC26, 1390 TC40, 3138 TC27.
 
 ```bash
 pytest -m CRDC_Regression

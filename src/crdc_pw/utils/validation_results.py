@@ -12,9 +12,11 @@ Pages filter and read; this module does not click Hub.
 
 from __future__ import annotations
 
+import csv
 import logging
 import re
 from collections import Counter
+from io import StringIO
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -483,6 +485,45 @@ def check_export_filename(filename: str, expected_submission_name: str | None = 
         if not match.group(1).startswith(expected):
             return f"submission name {match.group(1)!r} in file name does not start with {expected!r}"
     return None
+
+
+# {submissionName}-cross-validation-results-YYYY-MM-DD.csv (Katalon clickCrossValidationExportAndVerifyDownloadedFileName)
+_CV_EXPORT_FILENAME = re.compile(
+    r"(?i)^(.+)-cross-validation-results-(\d{4}-\d{2}-\d{2})\.csv$"
+)
+
+
+def check_cv_export_filename(filename: str, expected_submission_name: str | None = None) -> str | None:
+    """None when filename looks like {name}-cross-validation-results-YYYY-MM-DD.csv, else why not.
+
+    When expected_submission_name is given, the name part must start with it after
+    normalize_submission_name_for_export (prefix match, same as Katalon).
+    """
+    match = _CV_EXPORT_FILENAME.match(filename)
+    if not match:
+        return (
+            f"file name {filename!r} does not match "
+            "{submissionName}-cross-validation-results-YYYY-MM-DD.csv"
+        )
+    if expected_submission_name and expected_submission_name.strip():
+        expected = normalize_submission_name_for_export(expected_submission_name)
+        if not match.group(1).startswith(expected):
+            return f"submission name {match.group(1)!r} in file name does not start with {expected!r}"
+    return None
+
+
+def count_csv_data_rows_excluding_header(source: str | Path) -> int:
+    """Data rows in a UTF-8 CSV (first record is the header). Quote-aware; blank records skipped.
+
+    Katalon countCsvDataRowsExcludingHeader. A Path is read as UTF-8 text.
+    """
+    text = source.read_text(encoding="utf-8") if isinstance(source, Path) else source
+    if not text:
+        return 0
+    records = [row for row in csv.reader(StringIO(text)) if any(cell.strip() for cell in row)]
+    if not records:
+        return 0
+    return max(0, len(records) - 1)
 
 
 # ---------------------------------------------------------------------------

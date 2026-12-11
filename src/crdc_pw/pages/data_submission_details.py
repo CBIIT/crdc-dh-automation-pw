@@ -17,14 +17,16 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
-from crdc_pw.utils.ui_helpers import wait_for_button_stable
+from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page, wait_for_button_stable
 from crdc_pw.utils.validation_results import (
     CrossValidationRow,
+    check_cv_export_filename,
+    check_export_filename,
+    count_csv_data_rows_excluding_header,
     diff_error_details_dialog_issues,
     diff_upload_errors,
     diff_validation_results,
     expected_error_detail_issues_for_row,
-    check_export_filename,
     find_expected_validation_results_tsv,
     list_nodes_from_expected_validation_results_folder,
     list_tsv_files_and_nodes_for_tc,
@@ -41,6 +43,7 @@ log = logging.getLogger("crdc_pw.data_submission_details")
 # QA automation DS create + summary header oracles (Katalon utilities.DataSubmissions static defaults)
 DS_AUTOMATION_STUDY_CREATE = "autoQA - AutomationQA_Study"
 DS_AUTOMATION_STUDY_CV = "autoQA - AutomationQA_CV"
+DS_AUTOMATION_STUDY_CV_3138 = "autoQA - AutomationQA_CV-CRDCDH-3138"
 DS_EXPECTED_STUDY_HEADER = "autoQA"
 DS_EXPECTED_PROGRAM = "AUTOPROGRAM"
 DS_EXPECTED_SUBMISSION_TYPE_NEW = "New/Update"
@@ -111,7 +114,8 @@ VALIDATION_TARGET_NEW = (
 SUMMARY_COLLABORATORS_BTN = "CRDC/AILocators/DataSubmissions/Detail/Summary/Collaborators-Btn"
 SUMMARY_HEADER_ROOT = "CRDC/AILocators/DataSubmissions/Detail/Summary/SummaryHeader-Root"
 _TRUNCATED = 15
-_UPLOAD_MS = 60_000
+# Katalon uploadFolder waits up to 180s for Uploading-Text to disappear.
+_UPLOAD_MS = 180_000
 # CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
 _UA_NO_UPLOADING_MS = 120_000
 # PBAC single-TSV upload (Katalon uploadMetadataUI parity) — longer than upload_folder.
@@ -123,6 +127,12 @@ _SUBMIT_DIALOG = "CRDC/AILocators/DataSubmissions/SubmitDialog/Dialog"
 _SUBMIT_DIALOG_YES = "CRDC/AILocators/DataSubmissions/SubmitDialog/Confirm-Btn"
 _CROSS_VALIDATE = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn"
 _ACTION_RELEASE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Release-Btn"
+_RELEASE_CONFIRMATION_TXT = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmation-Txt"
+)
+_RELEASE_CONFIRM_RELEASE = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseCrossValidationConfirmRelease-Btn"
+)
 _RELEASE_CONFIRMATION_YES = "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmationYes-Btn"
 _ACTION_COMPLETE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Complete-Btn"
 _ACTION_REJECT = "CRDC/AILocators/DataSubmissions/Detail/Actions/Reject-Btn"
@@ -140,6 +150,11 @@ HISTORY_ITEM0_STATUS = "CRDC/AILocators/DataSubmissions/HistoryDialog/Item0-Stat
 CV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/CrossValidation-Tab"
 CV_TABLE = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table"
 CV_TABLE_ROW = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-DataRow"
+CV_TABLE_BODY = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-Body"
+CV_EXPORT = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidation-Btn"
+CV_EXPORT_TOOLTIP = (
+    "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidationTooltip"
+)
 _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
 
@@ -229,6 +244,21 @@ class DataSubmissionDetailPage(BasePage):
         return self._loc(_CROSS_VALIDATE)
 
     @property
+    def cv_table_body(self) -> Locator:
+        """Cross Validation generic-table-body (empty copy or rows)."""
+        return self._loc(CV_TABLE_BODY)
+
+    @property
+    def cv_export_button(self) -> Locator:
+        """Export on the Cross Validation Results toolbar (top and bottom instances)."""
+        return self._loc(CV_EXPORT)
+
+    @property
+    def cv_export_tooltip(self) -> Locator:
+        """Hover target for the Cross Validation export tooltip."""
+        return self._loc(CV_EXPORT_TOOLTIP)
+
+    @property
     def complete_button(self) -> Locator:
         """Complete action (after Release)."""
         return self._loc(_ACTION_COMPLETE)
@@ -237,6 +267,26 @@ class DataSubmissionDetailPage(BasePage):
     def complete_confirmation_yes(self) -> Locator:
         """Yes button on the Complete confirmation dialog."""
         return self._loc(_COMPLETE_CONFIRMATION_YES)
+
+    @property
+    def release_button(self) -> Locator:
+        """Release action (Dcp after Submit; enabled after Cross Validate on a first release)."""
+        return self._loc(_ACTION_RELEASE)
+
+    @property
+    def confirm_release_button(self) -> Locator:
+        """Confirm Release on the Release confirmation dialog."""
+        return self._loc(_RELEASE_CONFIRM_RELEASE)
+
+    @property
+    def cancel_button(self) -> Locator:
+        """Cancel on an action dialog (Release confirmation, and similar)."""
+        return self._loc(_ACTION_CANCEL)
+
+    @property
+    def release_confirmation_text(self) -> Locator:
+        """Body copy on the Release dialog when other submissions for the study are ongoing."""
+        return self._loc(_RELEASE_CONFIRMATION_TXT)
 
     @property
     def full_history_button(self) -> Locator:
@@ -424,7 +474,7 @@ class DataSubmissionDetailPage(BasePage):
         return "concat(" + ", \"'\", ".join(f"'{p}'" for p in parts) + ")"
 
     def upload_folder(self, tc_name: str, root: Path | None = None) -> None:
-        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (skips expected-ValidationResults)."""
+        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (up to 180s; skips expected-ValidationResults)."""
         files, _nodes = list_tsv_files_and_nodes_for_tc(tc_name, root=root or repo_root())
         if not files:
             return
@@ -515,6 +565,31 @@ class DataSubmissionDetailPage(BasePage):
         log.info("DS PBAC (confirm): waiting for Release action")
         btn.wait_for(state="visible", timeout=30_000)
         btn.click()
+
+    def reject(self, comment: str) -> None:
+        """Reject this submission: open the dialog, fill the justification, confirm."""
+        btn = self.reject_button.first
+        btn.wait_for(state="visible")
+        log.info("Rejecting data submission")
+        btn.click()
+        self.reject_comment.first.fill(comment)
+        self.confirm_reject_button.first.click()
+
+    def complete(self) -> None:
+        """Complete a Released submission: Yes on the dialog, wait until status is Completed.
+
+        Katalon completeDataSubmission plus waitForSubmissionStatus Completed.
+        """
+        btn = self.complete_button.first
+        btn.wait_for(state="visible")
+        log.info("Completing data submission")
+        btn.click()
+        yes = self.complete_confirmation_yes.first
+        expect(yes).to_be_visible(timeout=30_000)
+        expect(yes).to_be_enabled(timeout=30_000)
+        yes.click()
+        expect(self.status_label).to_have_text("Completed", timeout=30_000)
+        log.info("Submission status is Completed")
 
     def is_admin_submit_enabled(self, *, timeout_ms: int = 30_000) -> bool:
         """True if Admin Submit is visible and enabled (after validate with invalid metadata)."""
@@ -608,6 +683,72 @@ class DataSubmissionDetailPage(BasePage):
         download.save_as(dest)
         log.info("Validation Results export verified: %s", name)
         return dest
+
+    def open_cross_validation_results(self) -> None:
+        """Cross Validation Results tab, then wait for the loading spinner."""
+        self._loc(CV_TAB).first.click()
+        self.wait_loading_spinner_gone()
+
+    def wait_for_cross_validation_table_rows(self, *, timeout_ms: int = 300_000) -> None:
+        """Open the CV tab and wait until a data row is visible (job finished with issues)."""
+        self.open_cross_validation_results()
+        self._loc(CV_TABLE_ROW).first.wait_for(state="visible", timeout=timeout_ms)
+
+    def verify_cross_validation_export_controls(self, *, enabled: bool, tooltip: str) -> None:
+        """Two export controls; first is enabled or disabled; hover tooltip equals tooltip.
+
+        Katalon verifyElementCount 2, verifyButtonEnabled, verifyTooltipOnHover on the CV tab.
+        """
+        buttons = self.cv_export_button
+        buttons.first.wait_for(state="visible")
+        n = buttons.count()
+        if n != 2:
+            raise AssertionError(f"Cross Validation export buttons: expected 2, found {n}")
+        if enabled:
+            expect(buttons.first).to_be_enabled()
+        else:
+            expect(buttons.first).to_be_disabled()
+        verify_tooltip_on_hover_page(self, self.cv_export_tooltip.first, tooltip)
+        log.info("Cross Validation export controls: count=2 enabled=%s", enabled)
+
+    def export_cross_validation_csv_and_verify(self, submission_name: str, *, timeout_s: float = 60) -> Path:
+        """Click CV export, check the CSV file name, and match data rows to the UI table.
+
+        Katalon clickCrossValidationExportAndVerifyDownloadedFileName plus
+        verifyCrossValidationExportCsvRowCountMatchesUi. UI count is every CV row
+        (50 per page, then Next), same as readCrossValidationResultsTableFromUI.
+        """
+        _EXPORT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
+            self.cv_export_button.first.click()
+        download = download_info.value
+        name = download.suggested_filename or ""
+        problem = check_cv_export_filename(name, submission_name)
+        if problem:
+            raise AssertionError(f"Cross Validation export: {problem}")
+        dest = _EXPORT_DOWNLOAD_DIR / name
+        download.save_as(dest)
+        ui_rows = self._count_cross_validation_table_rows()
+        csv_rows = count_csv_data_rows_excluding_header(dest)
+        if csv_rows != ui_rows:
+            raise AssertionError(
+                f"Cross Validation export: UI had {ui_rows} row(s), CSV has {csv_rows} data row(s) in {name}"
+            )
+        log.info("Cross Validation export verified: %s (%s data rows)", name, csv_rows)
+        return dest
+
+    def _count_cross_validation_table_rows(self) -> int:
+        """All CV data rows across pages (Katalon readCrossValidationResultsTableFromUI)."""
+        self.change_rows_per_page(_CV_ROWS_PER_PAGE)
+        total = 0
+        while True:
+            self.wait_for_generic_table_settled()
+            total += self._loc(CV_TABLE_ROW).count()
+            current, pages = self.read_current_page(), self.read_total_pages()
+            if current is None or pages is None or current >= pages:
+                break
+            self.go_to_next_page()
+        return total
 
     def _vr_node_filter_visible(self) -> bool:
         try:
