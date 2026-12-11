@@ -11,11 +11,12 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 | Smoke | `CRDC_Smoke` | spread across the folders below | All 20 cases linked in Katalon `CRDC_Smoke.ts` are ported and audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
 | PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502 Assign DCP, CRDCDH-2175 Request Access, then EnableAll |
-| Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 10 cases: headers, batch errors, data file size and MD5, cross validation, validation after submit, export, history, Data Explorer view, and the upload CLI (CRDCDH-1405) |
+| Data Submissions (DSFlow) | `CRDC_DSFlow` | `tests/DataSubmissions/GC/` | 9 of 15 Katalon `CRDC_DSFlow` cases (headers, DCP after submitted metadata, cross-validation including TC24/TC26/TC40/TC27, history, Data Explorer metadata). Remainder: [docs/dev/dsflow-port.md](docs/dev/dsflow-port.md) |
+| Data File Upload | `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 15 on the marker (Katalon DFU plus zip/unicode CLI). Dual-run vs Katalon still required before retiring the Katalon suite |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |
 | Submission Requests | `CRDC_SubmissionRequests` | `tests/SubmissionRequest/` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
-**Not ported yet:** notification emails, GraphQL/API cases, and the remaining Data Submissions and Submission Request cases. Run `pytest --collect-only -q -m <marker>` to see exactly what a marker selects.
+**Not ported yet:** notification emails, GraphQL/API cases, the remaining DSFlow cases, and the remaining Submission Request cases. Run `pytest --collect-only -q -m <marker>` to see exactly what a marker selects.
 
 ## Requirements
 
@@ -61,6 +62,8 @@ pytest -m CRDC_Auxiliary
 pytest -m CRDC_Auxiliary --headed
 pytest -m CRDC_Smoke
 pytest -m CRDC_PBAC
+pytest -m CRDC_DSFlow
+pytest -m CRDC_DataFileUpload
 pytest -m CRDC_SubmissionRequests -k 3948
 pytest tests/DataValidation -m CRDC_DataValidation_Excel
 pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08
@@ -68,6 +71,7 @@ pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08
 
 - Upload CLI (CRDCDH-1405 TC101): `SubmitterApiToken` in the yaml and Python 3.13+ (fails, not skips, without the token).
 - Auxiliary TC11 and PBAC TC16/TC17: skip when `MongoUri` / `MongoDatabase` are empty.
+- Data File Upload TC100 / TC102: fail when `MongoUri` / `MongoDatabase` are empty (Katalon parity).
 - Data Explorer TC201: needs the `automation_CompletedStudy` study seeded on the environment.
 
 Each run writes `reports/report-YYYYMMDD-HHMMSS.html`. Failed live tests attach a screenshot and a Hub-tab trace under `test-results/`. More commands, traces, and `--headed`: [docs/onboarding.md](docs/onboarding.md#run-tests).
