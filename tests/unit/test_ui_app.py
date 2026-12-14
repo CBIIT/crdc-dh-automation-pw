@@ -71,6 +71,50 @@ def test_build_cmd_datafileupload_nodeid_is_last() -> None:
     assert "run_hub_suite.py" not in " ".join(cmd)
 
 
+def test_build_cmd_parallel_all_uses_xdist() -> None:
+    """Parallel All is the only launcher suite that starts four workers."""
+    cmd = ui_app._build_cmd("parallel", False)
+    assert cmd[1:5] == ["-m", "pytest", "-m", "CRDC_Parallel"]
+    assert cmd[5:9] == ["-n", "4", "--dist", "loadfile"]
+    assert "run_hub_suite.py" not in " ".join(cmd)
+
+
+def test_build_cmd_parallel_nodeid_stays_serial() -> None:
+    """One Parallel node from the dropdown does not start xdist."""
+    cmd = ui_app._build_cmd("parallel", True, _NODE)
+    assert cmd[1:5] == ["-m", "pytest", "-m", "CRDC_Parallel"]
+    n_at = cmd.index("-n")
+    assert cmd[n_at : n_at + 2] == ["-n", "0"]
+    assert "--dist" not in cmd
+    assert cmd[-1] == _NODE
+    assert "--headed" in cmd
+    assert "run_hub_suite.py" not in " ".join(cmd)
+
+
+def test_build_cmd_serial_all_uses_enableall_wrap() -> None:
+    """Serial All is the Hub remainder and wraps EnableAll (PBAC is in the set)."""
+    cmd = ui_app._build_cmd("serial", False)
+    assert cmd[-1] == ui_app.SERIAL_MARKER
+    assert cmd[-2].endswith("run_hub_suite.py")
+
+
+def test_build_cmd_serial_nodeid_skips_wrap() -> None:
+    """One Serial node from the dropdown does not wrap EnableAll and stays -n 0."""
+    cmd = ui_app._build_cmd("serial", True, _NODE)
+    assert "run_hub_suite.py" not in " ".join(cmd)
+    assert cmd[1:5] == ["-m", "pytest", "-m", ui_app.SERIAL_MARKER]
+    n_at = cmd.index("-n")
+    assert cmd[n_at : n_at + 2] == ["-n", "0"]
+    assert "--dist" not in cmd
+    assert cmd[-1] == _NODE
+    assert "--headed" in cmd
+
+
+def test_collect_cmd_serial_uses_the_remainder_expression() -> None:
+    cmd = ui_app._collect_cmd("serial")
+    assert cmd[1:] == ["-m", "pytest", "-m", ui_app.SERIAL_MARKER, "--collect-only", "-q"]
+
+
 def test_build_cmd_smoke_all_uses_enableall_wrap() -> None:
     cmd = ui_app._build_cmd("smoke", False)
     assert cmd[-1] == "CRDC_Smoke"

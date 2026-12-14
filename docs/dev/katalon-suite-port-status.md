@@ -146,6 +146,8 @@ Katalon `CRDC_Regression.ts` is a **union** (SR, API, Auxiliary, most DS, PBAC, 
 
 `CRDC_DebugSuite` is the same 3948 TC03 repeated. `CRDC_Quickrun` is 332 TC02. Neither needs a Playwright suite marker.
 
+**PW extras (not Katalon cutover suites):** `CRDC_Parallel` marks isolation-safe Hub cases for local `pytest -n 4`. The Serial remainder is `not unit and not CRDC_Parallel` (no per-file marker). Membership is in [suite-catalog.md](../suite-catalog.md). Do not add scoreboard rows. Do not run Parallel through `ci/run_suite.sh`; Serial remainder may use it (EnableAll sandwich, `-n 0`).
+
 ---
 
 ## How to refresh this file

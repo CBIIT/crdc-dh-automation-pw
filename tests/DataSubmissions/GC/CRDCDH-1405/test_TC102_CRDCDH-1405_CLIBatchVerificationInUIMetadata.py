@@ -33,8 +33,7 @@ log = logging.getLogger("crdc_pw.tc1405_102_metadata")
 
 TC_NAME = "CRDCDH-1405_TC102"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC102_CRDCDH_1405_CLIBatchVerificationInUIMetadata(hub: Hub) -> None:

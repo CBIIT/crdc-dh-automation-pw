@@ -78,8 +78,7 @@ TC_SDM_DATA = "CRDCDH-4027"
 # flag on without adding that data therefore cannot pass quietly.
 VERIFY_SDM_DATA_VALIDATION = False
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC_CRDCDH_4027_SdmCreateAndValidate(hub: Hub) -> None:

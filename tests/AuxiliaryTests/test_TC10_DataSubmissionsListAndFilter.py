@@ -24,8 +24,7 @@ from crdc_pw.pages.data_submissions_list import DataSubmissionsListPage
 
 log = logging.getLogger("crdc_pw.tc10")
 
-pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Smoke]
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Smoke, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC10_DataSubmissionsListAndFilter(hub: Hub) -> None:

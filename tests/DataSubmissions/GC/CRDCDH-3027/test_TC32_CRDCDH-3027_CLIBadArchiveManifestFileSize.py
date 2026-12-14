@@ -32,8 +32,7 @@ log = logging.getLogger("crdc_pw.tc3027_32")
 
 TC_NAME = "CRDCDH-3027_TC32"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC32_CRDCDH_3027_CLIBadArchiveManifestFileSize(hub: Hub) -> None:

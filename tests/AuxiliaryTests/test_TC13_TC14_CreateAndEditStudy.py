@@ -35,7 +35,7 @@ from crdc_pw.pages.study_form import StudyFormPage
 
 log = logging.getLogger("crdc_pw.tc13_tc14")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 AUTO_PROGRAM = "auto_program"
 AUTO_GPA = "Auto-GPA"

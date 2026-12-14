@@ -49,8 +49,7 @@ RUN_SDM_DATA_EXPLORER_TEST = False
 # Study Name column of the list is compared with it. Document who owns the seed when it is set.
 SDM_STUDY = ""
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.skipif(
     not RUN_SDM_DATA_EXPLORER_TEST,

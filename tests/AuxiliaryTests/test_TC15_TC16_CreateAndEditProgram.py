@@ -28,8 +28,7 @@ from crdc_pw.pages.programs import ProgramsListPage
 
 log = logging.getLogger("crdc_pw.tc15_tc16")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 def test_TC15_TC16_CreateAndEditProgram(hub: Hub) -> None:
     programs = ProgramsListPage(hub)
