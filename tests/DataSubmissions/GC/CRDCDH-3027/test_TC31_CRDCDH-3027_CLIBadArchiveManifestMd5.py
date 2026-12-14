@@ -31,8 +31,7 @@ log = logging.getLogger("crdc_pw.tc3027_31")
 
 TC_NAME = "CRDCDH-3027_TC31"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC31_CRDCDH_3027_CLIBadArchiveManifestMd5(hub: Hub) -> None:

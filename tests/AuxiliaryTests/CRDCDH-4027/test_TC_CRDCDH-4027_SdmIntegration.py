@@ -70,8 +70,7 @@ SDM = "SDM"
 # model has template nodes. Step 5 (the download works and the file is an SDM zip) still runs.
 CHECK_TEMPLATE_ZIP_CONTENTS = False
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Admin"], indirect=True)
 def test_TC_CRDCDH_4027_SdmInModelNavigator(hub: Hub) -> None:

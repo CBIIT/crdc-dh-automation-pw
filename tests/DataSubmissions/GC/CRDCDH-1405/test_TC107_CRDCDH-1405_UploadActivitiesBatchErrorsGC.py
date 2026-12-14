@@ -27,8 +27,7 @@ log = logging.getLogger("crdc_pw.tc1405_107")
 
 TC_NAME = "CRDCDH-1405_TC107"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC107_CRDCDH_1405_UploadActivitiesBatchErrorsGC(hub: Hub) -> None:

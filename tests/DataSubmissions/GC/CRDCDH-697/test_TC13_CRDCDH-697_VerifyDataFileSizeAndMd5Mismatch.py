@@ -33,8 +33,7 @@ log = logging.getLogger("crdc_pw.tc697_13")
 
 TC_NAME = "CRDCDH-697_TC13"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC13_CRDCDH_697_VerifyDataFileSizeAndMd5Mismatch(hub: Hub) -> None:

@@ -503,7 +503,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 
 ### Local test-runner UI
 
-Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. The **Test** dropdown defaults to All (the whole suite); pick a case to run one collected node. Smoke, PBAC, and Data Submissions (DSFlow) run EnableAll first (Smoke and DSFlow also restore after) when Test is All. PBAC and Smoke stay serial. Windows does not need Git Bash.
+Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. The **Test** dropdown defaults to All (the whole suite); pick a case to run one collected node. Smoke, PBAC, Data Submissions (DSFlow), and **Serial (remainder)** run EnableAll first (Smoke, DSFlow, and Serial also restore after) when Test is All. PBAC, Smoke, and Serial stay serial. **Parallel (xdist)** runs `CRDC_Parallel` with `-n 4` when Test is All. Windows does not need Git Bash.
 
 ```bash
 pip install -e ".[ui]"
@@ -521,7 +521,8 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | Unit (no browser) | `pytest tests/unit -m unit` |
 | Katalon Auxiliary suite | `pytest -m CRDC_Auxiliary` |
 | Katalon Smoke (all 20 linked cases; includes PBAC TC09 and the CLI case) | `pytest -m CRDC_Smoke` — serial |
-| Smoke excluding PBAC, four workers (cookies warm) | `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4` |
+| Parallel (PW-only; isolation-safe Hub cases, cookies warm) | `pytest -m CRDC_Parallel -n 4 --dist loadfile` — not `ci/run_suite.sh` |
+| Serial remainder (everything live not on Parallel) | `pytest -m 'not unit and not CRDC_Parallel'` — serial; EnableAll wrap |
 | Katalon PBAC suite (TC01–TC17 + 502 + 2175 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
 | Same, watch the browser | `pytest -m CRDC_Auxiliary --headed` |
 | TC18 one role | `pytest -m CRDC_Auxiliary -k Admin` |
@@ -555,7 +556,8 @@ Useful pytest extras:
 
 ```bash
 pytest -m CRDC_Auxiliary --headed --slowmo 300   # slow the UI down to watch
-pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4         # parallel; exclude shared PBAC permissions
+pytest -m CRDC_Parallel -n 4 --dist loadfile         # isolation-safe Hub cases only
+pytest -m 'not unit and not CRDC_Parallel'           # serial remainder (PBAC, leftover DS, Excel)
 pytest tests/unit -m unit -q                         # quieter (leave -n off)
 ```
 
@@ -579,7 +581,7 @@ auth/<profile>/<Role>.json
 
 Example: `auth/qa/Admin.json`. That folder is gitignored.
 
-The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, one retry OTPs and overwrites the file. Tests do not re-check the header on every case. Parallel is opt-in and must exclude PBAC (`pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4`).
+The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, one retry OTPs and overwrites the file. Tests do not re-check the header on every case. Parallel is opt-in on `CRDC_Parallel` only (`pytest -m CRDC_Parallel -n 4 --dist loadfile`). Do not pass `-n` on Smoke, PBAC, or Regression.
 
 If login looks “stuck” on an old user or a bad cookie:
 

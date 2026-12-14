@@ -32,6 +32,7 @@ pytestmark = [
     pytest.mark.CRDC_Smoke,
     pytest.mark.CRDC_DataValidation,
     pytest.mark.CRDC_Regression,
+    pytest.mark.CRDC_Parallel,
 ]
 
 

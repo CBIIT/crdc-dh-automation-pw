@@ -29,8 +29,7 @@ from crdc_pw.pages.data_submissions_list import DataSubmissionsListPage
 from crdc_pw.pages.header import HeaderPage
 from crdc_pw.utils.ui_helpers import verify_tooltip_on_hover_page
 
-pytestmark = [pytest.mark.CRDC_Smoke, pytest.mark.CRDC_DSFlow]
-
+pytestmark = [pytest.mark.CRDC_Smoke, pytest.mark.CRDC_DSFlow, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC01_CRDC_VerifyDataSubmissionHeaders(hub: Hub) -> None:

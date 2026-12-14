@@ -32,8 +32,7 @@ TC_NAME = "CRDCDH-3026"
 STUDY_FILTER = "automation_CompletedStudy"
 NODE_TYPES = ("program", "study", "participant", "sample")
 
-pytestmark = [pytest.mark.CRDC_Smoke, pytest.mark.CRDC_DSFlow]
-
+pytestmark = [pytest.mark.CRDC_Smoke, pytest.mark.CRDC_DSFlow, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC201_CRDCDH_3026_VerifyDataExplorerMetadataView(hub: Hub) -> None:

@@ -21,7 +21,7 @@ from crdc_pw.utils.ui_helpers import verify_tooltip_on_click_path
 
 log = logging.getLogger("crdc_pw.tc_crdcdh_3952")
 
-pytestmark = pytest.mark.CRDC_SubmissionRequests
+pytestmark = [pytest.mark.CRDC_SubmissionRequests, pytest.mark.CRDC_Parallel]
 
 _TARGETED_TOOLTIP = (
     "CRDC/AILocators/SubmissionRequests/Form/SectionD/TargetedDeliveryDate-TooltipTrigger"

@@ -30,8 +30,7 @@ from crdc_pw.utils.static_content import (
 
 log = logging.getLogger("crdc_pw.tc_crdcdh_4006")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 def test_TC_CRDCDH_4006_ReleaseNotesPage(hub: Hub) -> None:
     notes = ReleaseNotesPage(hub)

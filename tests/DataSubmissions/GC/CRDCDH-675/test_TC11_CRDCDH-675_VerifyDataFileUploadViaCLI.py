@@ -31,8 +31,7 @@ log = logging.getLogger("crdc_pw.tc675_11")
 
 TC_NAME = "CRDCDH-675_TC11"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC11_CRDCDH_675_VerifyDataFileUploadViaCLI(hub: Hub) -> None:

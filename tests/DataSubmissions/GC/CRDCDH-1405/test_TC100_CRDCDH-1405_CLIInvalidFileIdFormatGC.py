@@ -38,8 +38,7 @@ log = logging.getLogger("crdc_pw.tc1405_100")
 
 TC_NAME = "CRDCDH-1405_TC100"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC100_CRDCDH_1405_CLIInvalidFileIdFormatGC(hub: Hub) -> None:
