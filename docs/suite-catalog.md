@@ -191,7 +191,7 @@ pytest -m CRDC_DataValidation
 | TC03 consent / pattern | `GC/CRDCDH-686-Partial/` (**Smoke**) |
 | TC07–TC10, TC20 | `GC/CRDCDH-686-Partial/` |
 | TC04, TC05 | `GC/CRDCDH-699/` |
-| TC01 external URL | `GC/CRDCDH-2561/` |
+| TC01 external URL | `GC/CRDCDH-2561/` (fails on study until [CRDCDH-4077](https://tracker.nci.nih.gov/browse/CRDCDH-4077); program URL still errors) |
 | TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**) |
 | TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` |
 | TC36 related property ICDC | `ICDC/CRDCDH-699-ICDC/` (**Smoke**) |
