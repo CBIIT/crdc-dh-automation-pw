@@ -20,7 +20,7 @@ Smoke, Auxiliary, PBAC, and Data File Upload are on the marker. DSFlow is the le
 
 Katalon `CRDC_DSFlow.ts` has **EnableAllPermissions** (suite setup, not a collected product case) plus **15** GC scripts.
 
-Playwright **done (correct membership):** 9.
+Playwright **done (correct membership):** 10.
 
 | Case | File | Also on (Katalon) |
 |---|---|---|
@@ -33,10 +33,11 @@ Playwright **done (correct membership):** 9.
 | 1051 TC26 ongoing-study Release dialog | `CRDCDH-1051/test_TC26_…VerifyCrossValidationReleaseMessage.py` | Regression |
 | 1390 TC40 CV CSV export with issues | `CRDCDH-1390/test_TC40_…CrossValidationExportWithIssues.py` | Regression |
 | 3138 TC27 CV empty table + disabled export | `CRDCDH-3138/test_TC27_…VerifyCrossValidationImprovements.py` | Regression |
+| 1163 TC17 DCP after submitted data files | `CRDCDH-1163/test_TC17_…SubmittedDataFiles.py` | Regression |
 
 **Wave 0 done:** `CRDCDH-1035/test_TC101_…` is Smoke + DataValidation + Regression (not DSFlow), matching Katalon.
 
-**Remainder:** 6 cases. All Katalon membership is **DSFlow + Regression** only (none on Smoke, DFU, or DV). Playwright markers for each new file: `CRDC_DSFlow` + `CRDC_Regression`.
+**Remainder:** 5 cases. All Katalon membership is **DSFlow + Regression** only (none on Smoke, DFU, or DV). Playwright markers for each new file: `CRDC_DSFlow` + `CRDC_Regression`.
 
 EnableAll stays suite setup (`ci/run_suite.sh` / local UI wrap). Do not collect it on `CRDC_DSFlow`. The local UI wraps DSFlow All the same way as Smoke (EnableAll, suite, EnableAll restore). A single DSFlow node from the dropdown skips the wrap, same as one Smoke or PBAC case.
 
@@ -64,7 +65,7 @@ Several remainder cases **create Submitted / Released submissions** on shared QA
 | `autoQA - AutomationQA_CV` (`DS_AUTOMATION_STUDY_CV`) | TC25 (done), **TC26**, **TC40** | Submitted/Released in this study poisons Release dialogs and CV |
 | `autoQA - AutomationQA_CV-CRDCDH-3138` | **TC27** (done) | Dedicated CV study; leftover guard at start |
 | `autoQA - AutomationQA_Study` (`DS_AUTOMATION_STUDY_CREATE`) | **TC23**, **TC14**, **TC18** | TC23 **completes** a New submission then a Delete submission; leftover Released blocks the next TC23 |
-| `ATS - AutoTest-Study` (`AUTOMATION_STUDY_DS`) | TC16 (done), **TC17**, **TC15** (Katalon `Pbac.createDataSubmission`) | Lower; unique program.tsv on TC16/TC17 |
+| `ATS - AutoTest-Study` (`AUTOMATION_STUDY_DS`) | TC16 (done), **TC17** (done), **TC15** (Katalon `Pbac.createDataSubmission`) | Lower; unique program.tsv on TC16/TC17 |
 
 **List leftover guard (in as of Wave 1a):** `fail_if_submitted_or_released_exist_for_study(token)` — filter Status `Submitted, Released` and Study/dbGaP token, fail if any row, then reset filters. Katalon `DataSubmissionsList.failIfSubmittedOrReleasedExistForStudy`. List `apply_filters` already accepts comma-separated status. TC26 uses token `AutomationQA_CV`; TC27 uses `AutomationQA_CV-CRDCDH-3138`; Wave 5 uses `AutomationQA_Study`.
 
@@ -81,6 +82,7 @@ Cleanup that Katalon already does and Playwright should keep: **Reject** leftove
 | Unique `program.tsv` | `prepare_unique_program_tsv` |
 | Validate / submit / reject | `click_validate`, `click_submit_for_review`, reject locators (TC25) |
 | Cross Validate + wait | `cross_validate_button` + `expect(…).to_be_enabled(timeout=300_000)` (TC25); `click_cross_validate` |
+| Validation Type Both | `validation_type_both_radio`; `select_validation_type_both` (180s, 10s stable) |
 | Release / Complete | `click_release`, `confirm_release_button`, `complete()` (wait Completed) |
 | CV table vs expected TSV | `read_cross_validation_rows_for_peer`, `diff_cross_validation_rows` (TC25) |
 | VR export download + filename | `export_validation_results_and_verify_filename` (1035) — VR timestamp names; not the CV helper |
@@ -89,12 +91,12 @@ Cleanup that Katalon already does and Playwright should keep: **Reject** leftove
 | Tooltips | `verify_tooltip_on_hover` in `ui_helpers` |
 | Data Explorer list read | `DataExplorerListPage.read_table_rows` / headers (TC201) |
 | Mongo find / count / skip | `Mongo.find_one`, `count`, `skip_if_mongo_unset` — **no aggregate yet** |
-| Wait Uploading gone | `wait_for_upload_activities_no_uploading` (needed before Validate Type Both on TC17) |
+| Wait Uploading gone | `wait_for_upload_activities_no_uploading` (`stable_ms` for Both; default 0 for DFU CLI) |
 
 **Gaps to add on pages (not in tests):**
 
 - List leftover guard and Release dialog locators (confirm / cancel / copy) are in as of Wave 1a.
-- Detail: Validation Type **Both** radio + select it after CLI upload (TC17); Data View / VR export chrome counts + tooltips (TC15); Data View delete-button tooltip (TC14).
+- Detail: Data View / VR export chrome counts + tooltips (TC15); Data View delete-button tooltip (TC14).
 - Mongo: `aggregate(collection, pipeline)`; optional `find_one` poll helper for TC23 Deleted status (Katalon `waitForRecordFromDataFile`, 60s).
 - Data Explorer list: raise rows-per-page when total > 20, paginate until all rows collected (TC202). `change_rows_per_page` already lives on `BasePage`.
 
@@ -144,7 +146,7 @@ Dedicated study `autoQA - AutomationQA_CV-CRDCDH-3138`. Katalon also merged form
 
 Program acronym in the TSV is `CDS-CRDCDH3138` (not the shared CV program). Heaviest CV case; needs Release + Complete + empty-table export.
 
-### 1163 TC17 — DCP validation controls after submitted **data files**
+### 1163 TC17 — DCP validation controls after submitted **data files** — **ported (Wave 2)**
 
 Clone of ported **TC16**, but:
 
@@ -220,9 +222,9 @@ Shared: Dcp (or Submitter→Dcp), `AutomationQA_CV` / dedicated 3138 study, Rele
 
 **Inputs to copy:** `TC26/` → `CRDCDH-1051_TC26/`; `TC27/` → `CRDCDH-3138_TC27/`. TC40 uses existing `CRDCDH-1051_TC25/`.
 
-### Wave 2 — TC17 (TC16 + CLI both)
+### Wave 2 — TC17 (TC16 + CLI both) — **done**
 
-One case. Add Validation Type Both. Copy `TC17/DataFiles` → `CRDCDH-1163_TC17/DataFiles`. `require_submitter_token` like other CLI happy paths.
+One case. Validation Type Both. Copy `TC17/DataFiles` → `CRDCDH-1163_TC17/DataFiles`. `require_submitter_token` like other CLI happy paths.
 
 ### Wave 3 — Data View chrome + data-file node delete (3 cases)
 
@@ -261,7 +263,7 @@ Local check after a wave: `pytest -m CRDC_DSFlow -k '<TC>'` then `bash ci/run_su
 | 1a — done | Release dialog properties; leftover guard on the list page |
 | 1b — done | CV export: count 2, enabled, tooltip, download name, CSV rows vs table |
 | 1c — done | Complete wait-for-status; empty CV body text; export **disabled** path of 1b helpers |
-| 2 | `validation_type_both_radio`; select Both after `wait_for_upload_activities_no_uploading` |
+| 2 — done | `validation_type_both_radio`; `select_validation_type_both` (180s wait, 10s stable, native click) |
 | 3 | Data View export count + aria-label tooltip; VR export tooltip (1035 has enabled/download, not this copy); Data View delete tooltip |
 | 4 | `Mongo.aggregate`; port `ReleaseStudies` pipeline; Data Explorer paginate-all rows |
 | 5 | Mongo find on `release` + wait-until; wire leftover guard on `AutomationQA_Study` |
