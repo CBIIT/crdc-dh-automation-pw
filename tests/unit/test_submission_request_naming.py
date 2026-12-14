@@ -10,7 +10,7 @@ from crdc_pw.pages.submission_request_form import _stamp
 
 pytestmark = pytest.mark.unit
 
-_STAMP_PATTERN = re.compile(r"^\d{1,2}-\d{1,2}-\d{4}-\d{2}-\d{2}-\d{2}-[0-9a-f]{4}$")
+_STAMP_PATTERN = re.compile(r"^\d{1,2}-\d{1,2}-\d{4}-\d{2}-\d{2}-\d{2}-[0-9A-F]{4}$")
 
 
 def test_stamp_format() -> None:

@@ -158,12 +158,12 @@ _DOWNLOAD_DIR = repo_root() / "test-results" / "downloads"
 
 
 def _stamp() -> str:
-    """Unique suffix for study/program names (Katalon M-d-yyyy-HH-mm plus seconds and four hex)."""
+    """Unique suffix for study/program names (Katalon M-d-yyyy-HH-mm plus seconds and four uppercase hex)."""
     now = datetime.now()
     return (
         f"{now.month}-{now.day}-{now.year}-"
         f"{now.hour:02d}-{now.minute:02d}-{now.second:02d}-"
-        f"{uuid.uuid4().hex[:4]}"
+        f"{uuid.uuid4().hex[:4].upper()}"
     )
 
 
