@@ -31,8 +31,7 @@ from crdc_pw.utils.mongo import Mongo, skip_if_mongo_unset
 
 log = logging.getLogger("crdc_pw.tc11")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC11_MongoDBQuerySubmissions(hub: Hub) -> None:

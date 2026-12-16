@@ -33,7 +33,11 @@ SUITE_KEYS = (
     "dsflow",
     "datafileupload",
     "dataval",
+    "parallel",
+    "serial",
 )
+# Live Hub remainder: everything that is not unit and not CRDC_Parallel (no per-file Serial marker).
+SERIAL_MARKER = "not unit and not CRDC_Parallel"
 # Shared by collect-only and run so the dropdown and pytest see the same marker.
 SUITE_PYTEST_ARGS: dict[str, list[str]] = {
     "unit": ["tests/unit", "-m", "unit"],
@@ -44,8 +48,15 @@ SUITE_PYTEST_ARGS: dict[str, list[str]] = {
     "dsflow": ["-m", "CRDC_DSFlow"],
     "datafileupload": ["-m", "CRDC_DataFileUpload"],
     "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
+    "parallel": ["-m", "CRDC_Parallel"],
+    "serial": ["-m", SERIAL_MARKER],
 }
-WRAP_MARKERS = {"smoke": "CRDC_Smoke", "pbac": "CRDC_PBAC", "dsflow": "CRDC_DSFlow"}
+WRAP_MARKERS = {
+    "smoke": "CRDC_Smoke",
+    "pbac": "CRDC_PBAC",
+    "dsflow": "CRDC_DSFlow",
+    "serial": SERIAL_MARKER,
+}
 _COLLECT_TIMEOUT_S = 120
 
 app = Flask(__name__)
@@ -166,7 +177,7 @@ def collect_tests(suite_key: str, profile: str = "qa") -> list[dict[str, str]]:
 
 
 def _build_cmd(suite_key: str, headed: bool, nodeid: str | None = None) -> list[str]:
-    """Pytest argv for a suite. Smoke/PBAC/DSFlow All uses the EnableAll wrap; a single node does not."""
+    """Pytest argv for a suite. Smoke/PBAC/DSFlow/Serial All uses the EnableAll wrap; a single node does not."""
     py = sys.executable
     if suite_key in WRAP_MARKERS and not nodeid:
         cmd = [py, str(PROJECT_ROOT / "ui" / "run_hub_suite.py"), WRAP_MARKERS[suite_key]]
@@ -174,7 +185,12 @@ def _build_cmd(suite_key: str, headed: bool, nodeid: str | None = None) -> list[
             cmd.append("--headed")
         return cmd
     select = _pytest_select_args(suite_key, nodeid)
-    cmd = [py, "-m", "pytest", *select, "-n", "0"]
+    workers = (
+        ["-n", "4", "--dist", "loadfile"]
+        if suite_key == "parallel" and not nodeid
+        else ["-n", "0"]
+    )
+    cmd = [py, "-m", "pytest", *select, *workers]
     if suite_key != "unit":
         cmd.append("--tracing=off")
         if headed:

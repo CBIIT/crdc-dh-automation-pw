@@ -23,7 +23,8 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | Unit (no Hub) | `pytest tests/unit -m unit` | n/a |
 | `CRDC_Auxiliary` | `pytest -m CRDC_Auxiliary` | yes if you include Admin writes; headed: `--headed` |
 | `CRDC_Smoke` | `pytest -m CRDC_Smoke` | **yes** (includes PBAC TC09) |
-| Smoke without PBAC | `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4` | no (`-n` ok) |
+| `CRDC_Parallel` | `pytest -m CRDC_Parallel -n 4 --dist loadfile` | no (`-n 4`; PW-only extra, not a Katalon suite). Do not use `ci/run_suite.sh` |
+| Serial remainder | `pytest -m 'not unit and not CRDC_Parallel'` | **yes** (PBAC, leftover Submit/Release, Excel, list chrome). EnableAll wrap; no `-n` |
 | `CRDC_PBAC` | `pytest -m CRDC_PBAC` | **yes**, no `-n` |
 | `CRDC_DSFlow` | `pytest -m CRDC_DSFlow` | optional |
 | `CRDC_DataFileUpload` | `pytest -m CRDC_DataFileUpload` | optional |
@@ -76,8 +77,9 @@ All 20 cases linked in Katalon `CRDC_Smoke.ts`. Serial because of PBAC TC09.
 
 ```bash
 pytest -m CRDC_Smoke
-pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4
 ```
+
+Smoke includes PBAC TC09 plus Submit/Release cases (TC16, TC25, TC06) and three Excel VR workbooks. Do not run it with `-n`. Isolation-safe overlap lives on `CRDC_Parallel`.
 
 | Case | File / stem | Also on |
 |---|---|---|
@@ -189,7 +191,7 @@ pytest -m CRDC_DataValidation
 | TC03 consent / pattern | `GC/CRDCDH-686-Partial/` (**Smoke**) |
 | TC07–TC10, TC20 | `GC/CRDCDH-686-Partial/` |
 | TC04, TC05 | `GC/CRDCDH-699/` |
-| TC01 external URL | `GC/CRDCDH-2561/` |
+| TC01 external URL | `GC/CRDCDH-2561/` (fails on study until [CRDCDH-4077](https://tracker.nci.nih.gov/browse/CRDCDH-4077); program URL still errors) |
 | TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**) |
 | TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` |
 | TC36 related property ICDC | `ICDC/CRDCDH-699-ICDC/` (**Smoke**) |
@@ -224,6 +226,37 @@ Overlap only (no Regression-only files). Includes PBAC positives/negatives (not 
 ```bash
 pytest -m CRDC_Regression
 ```
+
+---
+
+## `CRDC_Parallel`
+
+PW-only extra (not a Katalon `.ts`). Isolation-safe Hub cases for pytest-xdist. Keep Katalon markers 1:1; this marker is added alongside them. Warm `auth/<profile>/*.json` first so four workers are not all OTPing.
+
+```bash
+pytest -m CRDC_Parallel -n 4 --dist loadfile
+```
+
+`--dist loadfile` keeps TC18’s six roles on one worker. Launcher suite **Parallel (xdist)** is the same command for All; one node from the dropdown stays serial (`-n 0`). Do not use `bash ci/run_suite.sh CRDC_Parallel` (that script forces `-n 0` plus EnableAll).
+
+**On the marker (first wave):** all 15 Data File Upload cases; New-only / read-only DS (697 TC01, 887 TC101, 1035 TC101, 2864 TC102, 3026 TC201); Aux TC02, TC05, TC08–TC12, TC13+TC14, TC15+TC16, TC18, 4006, 4027 SDM; SR 332 TC01, 3948 TC01–TC04, 3952 TC01.
+
+**Not on the marker:** PBAC and EnableAll; Submit/Release/Complete (1163 TC16/TC17, 1394 TC24, 1051 TC25/TC26, 1390 TC40, 3138 TC27, 514 TC06); Excel VR; Aux TC03/TC04 and 3913 CSV totals. Those are the Serial remainder (no extra marker): leave them off `CRDC_Parallel`.
+
+---
+
+## Serial remainder
+
+PW-only execution split, not a Katalon `.ts` and not a `CRDC_Serial` pytestmark. Live Hub cases that are not on `CRDC_Parallel`. Default for a new isolation-unsafe case: do nothing extra. Includes PBAC, so All uses the EnableAll wrap (`ci/run_suite.sh` is fine; it already forces `-n 0`).
+
+```bash
+pytest -m 'not unit and not CRDC_Parallel'
+bash ci/run_suite.sh 'not unit and not CRDC_Parallel'
+```
+
+Launcher suite **Serial (remainder)** is the same expression for All. One node from the dropdown stays serial (`-n 0`) without the wrap.
+
+Run everything Hub once: Parallel `-n 4`, then this remainder. Do not also run Smoke/DFU in the same night if you want each case once.
 
 ---
 

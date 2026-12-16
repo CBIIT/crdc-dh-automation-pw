@@ -26,8 +26,7 @@ from crdc_pw.utils.pbac_helpers import AUTOMATION_STUDY_DS, prepare_unique_progr
 
 log = logging.getLogger("crdc_pw.tc02_delete_node")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
-
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC02_DeleteNodeFromDataView(hub: Hub) -> None:

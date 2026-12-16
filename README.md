@@ -50,11 +50,11 @@ The usual way is the **local UI**. Use pytest on the command line when you want 
 python launcher.py
 ```
 
-Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Pick Dev/QA/QA2 and a suite, watch the log. The **Test** dropdown defaults to All (the whole suite); pick a case to run one node. Smoke, PBAC, and Data Submissions (DSFlow) run EnableAll first (Smoke and DSFlow also restore after) when Test is All. Live suites need `config/<profile>.yaml`; Unit does not. Tick **Headed** to watch Chromium. Closing the window stops an in-progress run.
+Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Pick Dev/QA/QA2 and a suite, watch the log. The **Test** dropdown defaults to All (the whole suite); pick a case to run one node. Smoke, PBAC, Data Submissions (DSFlow), and Serial remainder run EnableAll first (Smoke, DSFlow, and Serial also restore after) when Test is All. Live suites need `config/<profile>.yaml`; Unit does not. Tick **Headed** to watch Chromium. Closing the window stops an in-progress run.
 
 ### Command line
 
-Activate the venv. Default profile is `qa` (`CRDC_PROFILE=dev` or `qa2` to change). Any selection that includes PBAC (Smoke, Regression, PBAC) is **serial** — do not pass `-n`.
+Activate the venv. Default profile is `qa` (`CRDC_PROFILE=dev` or `qa2` to change). Any selection that includes PBAC (Smoke, Regression, PBAC) is **serial** — do not pass `-n`. Isolation-safe Hub cases: `pytest -m CRDC_Parallel -n 4 --dist loadfile` (do not use `ci/run_suite.sh` for that marker). Remainder: `pytest -m 'not unit and not CRDC_Parallel'` (serial; EnableAll wrap).
 
 ```bash
 pytest tests/unit -m unit
@@ -64,6 +64,8 @@ pytest -m CRDC_Smoke
 pytest -m CRDC_PBAC
 pytest -m CRDC_DSFlow
 pytest -m CRDC_DataFileUpload
+pytest -m CRDC_Parallel -n 4 --dist loadfile
+pytest -m 'not unit and not CRDC_Parallel'
 pytest -m CRDC_SubmissionRequests -k 3948
 pytest tests/DataValidation -m CRDC_DataValidation_Excel
 pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08

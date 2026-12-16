@@ -27,7 +27,7 @@ from crdc_pw.utils.pbac_helpers import AUTOMATION_STUDY_DS
 
 log = logging.getLogger("crdc_pw.tc05_delete_rows")
 
-pytestmark = pytest.mark.CRDC_Auxiliary
+pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Parallel]
 
 PARTICIPANT_TSV = repo_root() / "InputFiles/CRDC/MetadataData/PBAC/participant.tsv"
 ROWS_TO_DELETE = 37
