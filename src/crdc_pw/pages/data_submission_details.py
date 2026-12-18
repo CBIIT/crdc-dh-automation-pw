@@ -88,6 +88,7 @@ VR_ISSUE = "CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"
 VR_HEADERS = "CRDC/DataSubmissions/Validation/Table-Headers"
 VR_ROW = "CRDC/DataSubmissions/Validation/Table-Row"
 VR_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResults"
+VR_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResultsTooltip"
 _EXPORT_DOWNLOAD_DIR = repo_root() / "test-results" / "downloads"
 
 ERR_DIALOG = "CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/Dialog"
@@ -171,9 +172,13 @@ _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
 
 _DV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab"
+_DV_PAGINATION = "CRDC/General/Pagination-Toolbar"
+_DV_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn"
+_DV_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-DataViewTooltip"
 _DV_NODE_TYPE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn"
 _DV_NODE_OPTION = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option"
 _DV_DELETE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn"
+_DV_DELETE_TOOLTIP = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Tooltip"
 _DV_HEADER_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx"
 _DV_ROW_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx"
 _DV_DELETION_ALERT = "CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert"
@@ -259,6 +264,36 @@ class DataSubmissionDetailPage(BasePage):
     def cross_validate_button(self) -> Locator:
         """Cross Validate button in the validation controls."""
         return self._loc(_CROSS_VALIDATE)
+
+    @property
+    def data_view_pagination(self) -> Locator:
+        """Return the pagination toolbars on the open Data View tab."""
+        return self._loc(_DV_PAGINATION)
+
+    @property
+    def data_view_export_buttons(self) -> Locator:
+        """Return the Data View export buttons above and below the table."""
+        return self._loc(_DV_EXPORT)
+
+    @property
+    def data_view_export_tooltip(self) -> Locator:
+        """Return the wrapper carrying the Data View export label."""
+        return self._loc(_DV_EXPORT_TOOLTIP).first
+
+    @property
+    def data_view_delete_tooltip(self) -> Locator:
+        """Return the wrapper that receives hover events even when Delete is disabled."""
+        return self._loc(_DV_DELETE_TOOLTIP).first
+
+    @property
+    def validation_results_export_buttons(self) -> Locator:
+        """Return both Validation Results export buttons."""
+        return self._loc(VR_EXPORT)
+
+    @property
+    def validation_results_export_tooltip(self) -> Locator:
+        """Return the hover target for the Validation Results export tooltip."""
+        return self._loc(VR_EXPORT_TOOLTIP).first
 
     @property
     def cv_table_body(self) -> Locator:
@@ -659,10 +694,14 @@ class DataSubmissionDetailPage(BasePage):
         complete = self._loc(_ACTION_COMPLETE).first
         return cross.is_visible() or release.is_visible() or complete.is_visible()
 
-    def open_validation_results(self) -> None:
-        """Validation Results tab, then aggregated/expanded view with filters visible."""
+    def open_validation_results_tab(self) -> None:
+        """Open Validation Results without requiring issues or expanded filters."""
         self._loc(VR_TAB).click()
         self.wait_loading_spinner_gone()
+
+    def open_validation_results(self) -> None:
+        """Validation Results tab, then aggregated/expanded view with filters visible."""
+        self.open_validation_results_tab()
         self._ensure_validation_results_expanded()
 
     # --- Validation Results export (Katalon CRDCDH-1035) ---
@@ -688,10 +727,9 @@ class DataSubmissionDetailPage(BasePage):
 
     def verify_validation_results_export_enabled(self) -> None:
         """Validation Results tab: the export button is visible and enabled (Katalon verifyButtonEnabled true)."""
-        self._loc(VR_TAB).click()
-        self.wait_loading_spinner_gone()
+        self.open_validation_results_tab()
         # The table has an export icon above and below it; Katalon used the first match.
-        export = self._loc(VR_EXPORT).first
+        export = self.validation_results_export_buttons.first
         export.wait_for(state="visible")
         expect(export).to_be_enabled()
         log.info("Validation Results export button is enabled for %s", self._hub.role)
@@ -1230,12 +1268,21 @@ class DataSubmissionDetailPage(BasePage):
         self._loc(_DV_NODE_TYPE).first.wait_for(state="visible")
         self.wait_for_generic_table_settled()
 
+    def _selected_data_view_node(self) -> str:
+        # Use the option text before CSS capitalization, as in NodeType-Option.
+        return (self._loc(_DV_NODE_TYPE).first.text_content() or "").strip()
+
     def select_data_view_node(self, node: str) -> None:
         """Choose Node Type and wait for that node's table to settle."""
         log.info("Data View: select node %r", node)
+        if self._selected_data_view_node() == node:
+            self.wait_for_generic_table_settled()
+            return
+        dropdown = self._loc(_DV_NODE_TYPE)
         rows = self._loc(_DV_TABLE_ROW)
         before = self._table_fingerprint(rows)
-        self._select_dropdown(self._loc(_DV_NODE_TYPE), self._loc(_DV_NODE_OPTION, node=node))
+        self._select_dropdown(dropdown, self._loc(_DV_NODE_OPTION, node=node))
+        expect(dropdown.first).to_have_text(node)
         self.wait_loading_spinner_gone()
         self.wait_for_generic_table_settled(rows, previous=before)
 
@@ -1292,7 +1339,7 @@ class DataSubmissionDetailPage(BasePage):
 
     def verify_data_view_empty(self, node: str) -> None:
         """After delete-all: 0 visible rows on this node, or the node is gone from Node Type."""
-        selected = (self._loc(_DV_NODE_TYPE).first.inner_text() or "").strip()
+        selected = self._selected_data_view_node()
         rows = self.read_visible_row_count()
         if selected == node:
             log.info("Data View %s after delete-all: %s visible rows", node, rows)

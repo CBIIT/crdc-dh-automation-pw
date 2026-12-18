@@ -22,13 +22,15 @@ pytestmark = pytest.mark.unit
 _TESTS = repo_root() / "tests"
 _MARKER = "CRDC_Parallel"
 
-# Path fragments for cases that share PBAC, leftover Submit/Release, or a live table snapshot.
+# Cases with shared permissions, metadata keys, submission state or live table snapshots.
 _EXCLUDED_FRAGMENTS = (
     "/Pbac/",
     "test_EnableAllPermissions.py",
     "test_TC03_DSTableSortingVerification.py",
     "test_TC04_DSPaginationVerification.py",
     "CRDCDH-3913",
+    "test_TC14_CRDCDH-1804",  # Fixed participant IDs on AutomationQA_Study.
+    "test_TC18_CRDCDH-699",  # Shared manifest; concurrent deletion isolation not verified.
     "test_TC16_CRDCDH-1163",
     "test_TC17_CRDCDH-1163",
     "test_TC24_CRDCDH-1394",
