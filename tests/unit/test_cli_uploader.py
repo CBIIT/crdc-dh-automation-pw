@@ -9,10 +9,13 @@ Flow (this file):
   6. Options from the profile yaml, upload type, manifest and zip handling
   7. upload_files_via_cli copies the manifest files, builds the config, and checks the run (run_uploader is faked)
   8. ensure_cli_dependencies checks the Python version and installs the requirements on every call
+  9. The shared TC14/TC18 data files match their CLI manifest
 """
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import stat
 import subprocess
 from pathlib import Path
@@ -26,6 +29,7 @@ import crdc_pw.pages.cli_uploader as cli_uploader
 import crdc_pw.utils.validation_results as validation_results
 from crdc_pw.config import Settings
 from crdc_pw.hub import Hub
+from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.cli_uploader import (
     TYPE_DATA_FILE,
     TYPE_METADATA,
@@ -239,6 +243,18 @@ def test_require_submitter_token() -> None:
     assert require_submitter_token(_settings(SubmitterApiToken="tok")) == "tok"
     with pytest.raises(AssertionError, match="SubmitterApiToken is empty in qa.yaml"):
         require_submitter_token(_settings())
+
+
+def test_data_view_cli_inputs_match_manifest() -> None:
+    """Guard the five shared TC14/TC18 files against missing inputs or changed bytes."""
+    folder = validation_results.metadata_dir("CRDCDH-699_TC18", root=repo_root()) / "DataFiles"
+    with find_manifest(folder).open(encoding="utf-8-sig", newline="") as manifest:
+        rows = list(csv.DictReader(manifest, delimiter="\t"))
+    assert len(rows) == len({row["file_name"] for row in rows}) == 5
+    for row in rows:
+        path = folder / row["file_name"]
+        assert path.stat().st_size == int(row["file_size"]), path.name
+        assert hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() == row["md5sum"], path.name
 
 
 def test_find_manifest_prefers_manifest_tsv_and_skips_archive_manifest(tmp_path: Path) -> None:
