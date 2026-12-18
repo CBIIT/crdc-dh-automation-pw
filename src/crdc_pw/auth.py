@@ -38,6 +38,7 @@ from crdc_pw.utils.otp import totp_now
 log = logging.getLogger("crdc_pw.auth")
 
 OTP_MAX_ATTEMPTS = 6  # Katalon used 6; TOTP changes every 30s
+SESSION_MAX_ATTEMPTS = 3  # Fresh cookies when Login.gov reports another browser
 
 
 def _auth_hub(page: Page, locators: LocatorLoader, settings: Settings) -> Hub:
@@ -152,62 +153,74 @@ class LoginSession:
         if self._finish_sso_without_email(role):
             self._confirm_hub_role(role)
             return
-        self.login_page.submit_credentials(creds.email, creds.password)
-        log.info("Login %s: submitted credentials, waiting for OTP or Grant (up to 60s)", role)
-
         logged_in = False
-        for attempt in range(OTP_MAX_ATTEMPTS):
-            self.login_page.maybe_accept_rules_of_use()
-            # After a failed OTP, Login.gov may have sent us back to empty email/password.
-            if attempt > 0 and self.login_page.visible_step((OTP, GRANT, EMAIL)) == EMAIL:
+        session_restarted = False
+        for session in range(SESSION_MAX_ATTEMPTS):
+            if session > 0:
                 log.info(
-                    "Login %s: Login.gov bounced to email/password (another browser); re-entering credentials",
+                    "Login %s: Login.gov session conflict; dropping cookies and starting a new Hub session (%s of %s)",
                     role,
+                    session + 1,
+                    SESSION_MAX_ATTEMPTS,
                 )
-                self.login_page.submit_credentials(creds.email, creds.password)
-            # Do not assume OTP is next — Login.gov may skip it and show Grant.
-            step = self.login_page.wait_for_any(POST_PASSWORD_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
-            log.info("Login %s: after password, saw %s (attempt %s)", role, _step_name(step), attempt + 1)
-
-            if step == RULES_ACCEPT:
+                self.page.wait_for_timeout(10_000)
+                self._drop_browser_session()
+                self.navigate()
+                self.login_page.start_login_gov()
+                if self._finish_sso_without_email(role):
+                    logged_in = True
+                    break
+            self.login_page.submit_credentials(creds.email, creds.password)
+            log.info("Login %s: submitted credentials, waiting for OTP or Grant (up to 60s)", role)
+            session_restarted = False
+            for attempt in range(OTP_MAX_ATTEMPTS):
                 self.login_page.maybe_accept_rules_of_use()
-                continue
-            if step == NIH_AGREE:
-                self.login_page.maybe_agree_nih_info_request()
-                continue
-            if self._finish_if_hub_or_grant(step):
-                logged_in = True
-                break
+                step = self.login_page.wait_for_any(POST_PASSWORD_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
+                log.info("Login %s: after password, saw %s (attempt %s)", role, _step_name(step), attempt + 1)
 
-            code = totp_now(creds.secret)
-            self.login_page.submit_otp(code)
-            log.info("Login %s: submitted OTP, waiting for Grant or Hub (up to 60s)", role)
-            self.login_page.maybe_agree_nih_info_request()
-            try:
-                post_otp = self.login_page.wait_for_any(POST_OTP_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
-            except PlaywrightTimeoutError:
-                log.error("Login %s: after OTP, Grant/Hub not seen (url=%s)", role, self.page.url)
-                raise
-            log.info("Login %s: after OTP, saw %s", role, _step_name(post_otp))
-            if self._finish_if_hub_or_grant(post_otp):
-                logged_in = True
-                break
-            if post_otp == NIH_AGREE:
+                if step == RULES_ACCEPT:
+                    self.login_page.maybe_accept_rules_of_use()
+                    continue
+                if step == NIH_AGREE:
+                    self.login_page.maybe_agree_nih_info_request()
+                    continue
+                if self._finish_if_hub_or_grant(step):
+                    logged_in = True
+                    break
+                if attempt > 0 and step == EMAIL:
+                    session_restarted = True
+                    break
+
+                code = totp_now(creds.secret)
+                self.login_page.submit_otp(code)
+                log.info("Login %s: submitted OTP, waiting for Grant or Hub (up to 60s)", role)
                 self.login_page.maybe_agree_nih_info_request()
-                continue
-            if post_otp == RULES_ACCEPT:
-                self.login_page.maybe_accept_rules_of_use()
-                continue
-            if post_otp == EMAIL:
-                log.info(
-                    "Login %s: Login.gov bounced to email/password (another browser); re-entering credentials",
-                    role,
-                )
-                self.login_page.submit_credentials(creds.email, creds.password)
-                continue
-            if attempt < OTP_MAX_ATTEMPTS - 1:
-                log.info("Login %s: Grant not ready, waiting 30s before OTP retry", role)
-                self.page.wait_for_timeout(OTP_RETRY_WAIT_MS)
+                try:
+                    post_otp = self.login_page.wait_for_any(POST_OTP_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
+                except PlaywrightTimeoutError:
+                    log.error("Login %s: after OTP, Grant/Hub not seen (url=%s)", role, self.page.url)
+                    raise
+                log.info("Login %s: after OTP, saw %s", role, _step_name(post_otp))
+                if self._finish_if_hub_or_grant(post_otp):
+                    logged_in = True
+                    break
+                if post_otp == NIH_AGREE:
+                    self.login_page.maybe_agree_nih_info_request()
+                    continue
+                if post_otp == RULES_ACCEPT:
+                    self.login_page.maybe_accept_rules_of_use()
+                    continue
+                if post_otp == EMAIL:
+                    session_restarted = True
+                    break
+                if attempt < OTP_MAX_ATTEMPTS - 1:
+                    log.info("Login %s: Grant not ready, waiting 30s before OTP retry", role)
+                    self.page.wait_for_timeout(OTP_RETRY_WAIT_MS)
+
+            if logged_in:
+                break
+            if not session_restarted:
+                break
 
         if not logged_in:
             raise RuntimeError(f"OTP failed after {OTP_MAX_ATTEMPTS} attempts for role {role}")
