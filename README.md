@@ -2,7 +2,7 @@
 
 Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserving port of [`crdc-dh-automation`](../crdc-dh-automation) (Katalon / Selenium / Groovy), moved suite by suite. A Katalon suite is retired only after its Playwright version matches it on the same profile.
 
-**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). Port plans and Katalon gap list: [docs/dev/](docs/dev/). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
+**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). After a Hub DB wipe, reseed studies / programs / users with [docs/environment-seed-checklist.md](docs/environment-seed-checklist.md). Port plans and Katalon gap list: [docs/dev/](docs/dev/). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
 
 ## What is ported
 
@@ -74,7 +74,7 @@ pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08
 - Upload CLI (CRDCDH-1405 TC101): `SubmitterApiToken` in the yaml and Python 3.13+ (fails, not skips, without the token).
 - Auxiliary TC11 and PBAC TC16/TC17: skip when `MongoUri` / `MongoDatabase` are empty.
 - Data File Upload TC100 / TC102: fail when `MongoUri` / `MongoDatabase` are empty (Katalon parity).
-- Data Explorer TC201: needs the `automation_CompletedStudy` study seeded on the environment.
+- Data Explorer TC201: needs the `automation_CompletedStudy` study seeded on the environment. Full Hub reseed (studies, programs, users) after a DB wipe: [docs/environment-seed-checklist.md](docs/environment-seed-checklist.md).
 
 Each run writes `reports/report-YYYYMMDD-HHMMSS.html`. Failed live tests attach a screenshot and a Hub-tab trace under `test-results/`. More commands, traces, and `--headed`: [docs/onboarding.md](docs/onboarding.md#run-tests).
 
@@ -94,7 +94,7 @@ tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)
 tests/DataValidation/    # TSV-defined metadata validation cases (GC|ICDC|CTDC/<ticket>/TC*.tsv)
 tests/SubmissionRequest/ # SR form and list cases by ticket folder
 InputFiles/CRDC/ # PBACPermissions.xlsx, MetadataData/<case>/ upload + expected TSVs
-docs/            # onboarding, suite catalog, Excel DS; port plans in docs/dev/
+docs/            # onboarding, suite catalog, env seed, Excel DS; port plans in docs/dev/
 ui/              # local Flask test-runner (python launcher.py)
 launcher.py      # opens the UI in a browser (also launcher.command / launcher.bat)
 tools/           # crdc-datahub-cli-uploader (used by the CLI case)

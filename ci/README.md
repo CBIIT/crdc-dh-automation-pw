@@ -105,7 +105,7 @@ The workflow in this repo is a standalone placeholder. The shared pipeline repo 
 5. Upload `reports/` (lower case, which differs from the `Reports/` folder `commons-automation` writes). Do not upload `test-results/`: it holds traces, and public-repo artifacts are downloadable by anyone signed in to GitHub.
 6. Give the job `permissions: contents: read`.
 
-Environment prerequisites that no pipeline sets up: Data Explorer TC201 needs the `automation_CompletedStudy` study seeded on the environment, and the Release Notes test (CRDCDH-4006) reads the release notes from a GitHub branch named like the profile, so a `dev` profile needs a `dev` branch there.
+Environment prerequisites that no pipeline sets up: Hub studies / programs / users after a wipe ([docs/environment-seed-checklist.md](../docs/environment-seed-checklist.md)), Data Explorer TC201 needs the `automation_CompletedStudy` study seeded on the environment, and the Release Notes test (CRDCDH-4006) reads the release notes from a GitHub branch named like the profile, so a `dev` profile needs a `dev` branch there.
 
 ## Local vs Actions
 
