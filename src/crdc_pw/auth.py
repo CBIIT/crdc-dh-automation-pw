@@ -158,6 +158,13 @@ class LoginSession:
         logged_in = False
         for attempt in range(OTP_MAX_ATTEMPTS):
             self.login_page.maybe_accept_rules_of_use()
+            # After a failed OTP, Login.gov may have sent us back to empty email/password.
+            if attempt > 0 and self.login_page.visible_step((OTP, GRANT, EMAIL)) == EMAIL:
+                log.info(
+                    "Login %s: Login.gov bounced to email/password (another browser); re-entering credentials",
+                    role,
+                )
+                self.login_page.submit_credentials(creds.email, creds.password)
             # Do not assume OTP is next — Login.gov may skip it and show Grant.
             step = self.login_page.wait_for_any(POST_PASSWORD_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
             log.info("Login %s: after password, saw %s (attempt %s)", role, _step_name(step), attempt + 1)
@@ -190,6 +197,13 @@ class LoginSession:
                 continue
             if post_otp == RULES_ACCEPT:
                 self.login_page.maybe_accept_rules_of_use()
+                continue
+            if post_otp == EMAIL:
+                log.info(
+                    "Login %s: Login.gov bounced to email/password (another browser); re-entering credentials",
+                    role,
+                )
+                self.login_page.submit_credentials(creds.email, creds.password)
                 continue
             if attempt < OTP_MAX_ATTEMPTS - 1:
                 log.info("Login %s: Grant not ready, waiting 30s before OTP retry", role)
@@ -421,5 +435,6 @@ def _step_name(path: str) -> str:
         RULES_ACCEPT: "Rules of Use",
         SYSTEM_USE_CONTINUE: "system use warning",
         USERNAME: "Hub username",
+        EMAIL: "email/password",
     }
     return names.get(path, path)
