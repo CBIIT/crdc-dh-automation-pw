@@ -408,6 +408,8 @@ Run selections containing PBAC **serially**, including Smoke and Regression; do 
 
 ## Environments (Dev / QA / QA2)
 
+Yaml holds **accounts and URLs**. It does not create Hub studies, programs, or users. After a DB wipe or a new empty env, follow **[environment-seed-checklist.md](environment-seed-checklist.md)** before expecting Smoke / DSFlow / PBAC to pass.
+
 One gitignored YAML file per Hub environment, same idea as a Katalon profile:
 
 | File | Katalon profile | Hub |

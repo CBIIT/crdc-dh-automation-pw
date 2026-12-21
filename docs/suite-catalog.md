@@ -2,7 +2,7 @@
 
 Inventory of **live Hub tests in this repo today**, grouped by pytest marker (same names as Katalon `Test Suites/CRDC_*.ts`). A case can sit in more than one suite (TC08 is Auxiliary **and** Smoke).
 
-Katalon suite-by-suite done vs remaining (planning): [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md).
+Katalon suite-by-suite done vs remaining (planning): [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md). After a Hub DB wipe: [environment-seed-checklist.md](environment-seed-checklist.md).
 
 **Source of truth for counts:** `pytest --collect-only -q -m <marker>`. This file is a map; update it when you add or retire a case.
 
