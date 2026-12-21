@@ -387,6 +387,10 @@ class DataSubmissionsListPage(BasePage):
                 return
         raise RuntimeError(f"Study option '{study}' not found in dropdown.")
 
+    def open_created_submission(self, submission_name: str) -> None:
+        """Filter the list by the auto-test name and open that row (after switch_user)."""
+        self._open_created_submission(submission_name)
+
     def _open_created_submission(self, submission_name: str) -> None:
         """Filter the list by name, require exactly one row, open it, log the UUID."""
         trimmed = submission_name.strip()
