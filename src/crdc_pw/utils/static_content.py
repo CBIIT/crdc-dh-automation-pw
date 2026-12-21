@@ -11,6 +11,7 @@ CBIIT/crdc-datahub-static-content (file under content/).
 from __future__ import annotations
 
 import logging
+import re
 import urllib.error
 import urllib.request
 
@@ -56,6 +57,11 @@ def strip_yaml_frontmatter(raw: str) -> str:
     return rest[end + len(closer) :].lstrip()
 
 
+def _unescape_markdown_inline(text: str) -> str:
+    """Drop markdown backslash escapes Hub innerText does not keep (\\[Bug Fix\\] → [Bug Fix])."""
+    return re.sub(r"\\([\\`*_{}\[\]()#+.!|-])", r"\1", text)
+
+
 def _oracle_line_from_markdown(line: str) -> str | None:
     """Map one markdown source line to plain text Hub should contain, or skip.
 
@@ -70,12 +76,14 @@ def _oracle_line_from_markdown(line: str) -> str | None:
         title = stripped.lstrip("#").strip()
         if title.lower() == "release notes":
             return None
-        return title
+        return _unescape_markdown_inline(title)
     if stripped[0] in "-*":
-        return stripped[1:].lstrip("\t ").strip() or None
+        body = stripped[1:].lstrip("\t ").strip() or None
+        return _unescape_markdown_inline(body) if body else None
     dot = stripped.find(".")
     if dot > 0 and stripped[:dot].isdigit():
-        return stripped[dot + 1 :].strip() or None
+        body = stripped[dot + 1 :].strip() or None
+        return _unescape_markdown_inline(body) if body else None
     return None
 
 
