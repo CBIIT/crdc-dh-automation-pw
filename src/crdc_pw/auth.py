@@ -26,6 +26,7 @@ from crdc_pw.pages.login import (
     NIH_AGREE,
     OTP,
     POST_OTP_STEPS,
+    POST_PASSWORD_RETRY_STEPS,
     POST_PASSWORD_STEPS,
     RULES_ACCEPT,
     SYSTEM_USE_CONTINUE,
@@ -175,7 +176,9 @@ class LoginSession:
             session_restarted = False
             for attempt in range(OTP_MAX_ATTEMPTS):
                 self.login_page.maybe_accept_rules_of_use()
-                step = self.login_page.wait_for_any(POST_PASSWORD_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
+                # First wait ignores EMAIL so leftover credentials fields do not look like a bounce.
+                steps = POST_PASSWORD_STEPS if attempt == 0 else POST_PASSWORD_RETRY_STEPS
+                step = self.login_page.wait_for_any(steps, LOGIN_GOV_STEP_TIMEOUT_MS)
                 log.info("Login %s: after password, saw %s (attempt %s)", role, _step_name(step), attempt + 1)
 
                 if step == RULES_ACCEPT:

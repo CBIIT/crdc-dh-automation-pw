@@ -39,6 +39,9 @@ USERNAME = "CRDC/AILocators/Global/Header/Desktop/UserName-Btn"
 # After OTP, Grant may already have been clicked (OTP Submit landing on Grant after
 # a page swap) and Hub is up — wait for Grant or a signed-in Hub chrome, not Grant only.
 POST_PASSWORD_STEPS = (OTP, GRANT, NIH_AGREE, RULES_ACCEPT, SYSTEM_USE_CONTINUE, USERNAME)
+# EMAIL last, and only after the first OTP attempt: the email field is still
+# visible right after Sign In. Katalon loginGovNeedsFreshBrowser when otpAttempts > 0.
+POST_PASSWORD_RETRY_STEPS = POST_PASSWORD_STEPS + (EMAIL,)
 # EMAIL: another suite using the same Login.gov user can bounce this browser
 # back to empty email/password ("credentials used in another browser").
 POST_OTP_STEPS = (GRANT, NIH_AGREE, RULES_ACCEPT, SYSTEM_USE_CONTINUE, USERNAME, EMAIL)
