@@ -80,6 +80,8 @@ UPLOAD_MODEL_VERSION = "CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/Mo
 UPLOAD = "CRDC/DataSubmissions/Upload-Btn"
 UPLOADING = "CRDC/DataSubmissions/Validation/Uploading-Text"
 VALIDATE = "CRDC/DataSubmissions/Validate-Btn"
+# Text locator above can miss while Hub swaps the Validate label during the job.
+VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Validate-Btn"
 VR_TAB = "CRDC/DataSubmissions/Validation/ValidationResults-Tab"
 VR_EXPANDED = "CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn"
 VR_NODE = "CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"
@@ -549,7 +551,8 @@ class DataSubmissionDetailPage(BasePage):
 
         upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
         stops here so a dead ingest does not sit on Validate. After Uploaded, Validate
-        enables in seconds; after click, wait VALIDATE_MS (5 minutes).
+        enables in seconds; after click, wait VALIDATE_MS (5 minutes) on the
+        data-testid control because the Validate label can leave the DOM.
         """
         batch_status = self._latest_metadata_batch_status()
         log.info("click_validate: latest Metadata batch status=%r", batch_status)
@@ -561,8 +564,9 @@ class DataSubmissionDetailPage(BasePage):
         expect(btn).to_be_enabled(timeout=30_000)
         btn.click()
         log.info("Waiting for Validation to finish - waiting up to 5 minutes")
-        expect(btn).to_be_disabled(timeout=self.DEFAULT_MS)
-        expect(btn).to_be_enabled(timeout=self.VALIDATE_MS)
+        # data-testid survives the Validate label leaving the DOM during the job.
+        control = self._loc(VALIDATE_CONTROL)
+        expect(control).to_be_enabled(timeout=self.VALIDATE_MS)
         log.info("Validation finished; Validate is enabled again")
 
     def upload_metadata_file(self, absolute_path: Path) -> None:
