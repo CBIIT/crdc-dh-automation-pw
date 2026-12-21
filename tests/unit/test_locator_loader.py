@@ -8,6 +8,7 @@ Flow (this file):
   2. Paths used by login + TC08/TC09 + CRDCDH-4006 still resolve
   3. Missing path raises
   4. Placeholder substitution (Katalon ${role} and {role})
+  5. Data View and Validation Results controls resolve for DSFlow
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import pytest
 
 from crdc_pw.locators.loader import LocatorLoader
+from crdc_pw.pages import data_submission_details as detail
 
 
 @pytest.mark.unit
@@ -176,6 +178,22 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
         "CRDC/AILocators/SubmissionRequests/Form/SectionD/ExpectedPubDate-TooltipTrigger"
     )
     assert locators.get("CRDC/AILocators/SubmissionRequests/Form/Review/ProgressBar-SectionD")
+
+
+@pytest.mark.unit
+def test_data_view_controls(locators: LocatorLoader) -> None:
+    """Resolve the export and delete controls and the multi-word data file option without a browser."""
+    for key in (
+        detail._DV_PAGINATION,
+        detail._DV_EXPORT,
+        detail._DV_EXPORT_TOOLTIP,
+        detail.VR_EXPORT,
+        detail.VR_EXPORT_TOOLTIP,
+        detail._DV_DELETE,
+        detail._DV_DELETE_TOOLTIP,
+    ):
+        assert locators.get(key)
+    assert "data file" in locators.get(detail._DV_NODE_OPTION, node="data file")
 
 
 @pytest.mark.unit
