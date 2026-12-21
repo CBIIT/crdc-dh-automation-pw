@@ -80,6 +80,8 @@ UPLOAD_MODEL_VERSION = "CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/Mo
 UPLOAD = "CRDC/DataSubmissions/Upload-Btn"
 UPLOADING = "CRDC/DataSubmissions/Validation/Uploading-Text"
 VALIDATE = "CRDC/DataSubmissions/Validate-Btn"
+# Text locator above can miss while Hub swaps the Validate label during the job.
+VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Validate-Btn"
 VR_TAB = "CRDC/DataSubmissions/Validation/ValidationResults-Tab"
 VR_EXPANDED = "CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn"
 VR_NODE = "CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"
@@ -199,6 +201,10 @@ def _header_index(names: list[str], wanted: str) -> int:
 class DataSubmissionDetailPage(BasePage):
     """Open submission: metadata upload, Validate, Validation Results, Data View."""
 
+    # After click, Hub shows Validating... then Validate again. Katalon clickValidateButton
+    # waits 30s for the job to start, then 5 minutes because CTDC can take a few minutes.
+    # Ingest is already done (upload_folder 180s).
+    VALIDATE_STARTED_MS = 30_000
     VALIDATE_MS = 300_000
 
     @property
@@ -558,15 +564,53 @@ class DataSubmissionDetailPage(BasePage):
         assert_button_selected(self.validation_type_both_radio, True)
         log.info("Validation Type Both is selected")
 
+    def _latest_metadata_batch_status(self) -> str:
+        """Status of the first Metadata row in Upload Activities (newest first), or empty."""
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            type_i = self._first_header_index(headers, _UA_TYPE_HEADERS)
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            if min(type_i, status_i) < 0:
+                return ""
+            rows = self._read_table_rows_full_text(self._loc(_UA_ROW))
+            for cells in rows:
+                if len(cells) <= max(type_i, status_i):
+                    continue
+                if cells[type_i].strip().lower() != "metadata":
+                    continue
+                return cells[status_i].strip()
+        except Exception as exc:
+            log.info("latest Metadata batch status unread: %s", exc)
+        return ""
+
     def click_validate(self) -> None:
-        """Click Validate, wait until disabled then enabled again (Katalon up to 5 minutes)."""
+        """Click Validate and wait until it is enabled again (validation finished).
+
+        upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
+        stops here so a dead ingest does not sit on Validate. After click, Hub sets the
+        same data-testid button to Validating... (disabled). Wait for that label, then
+        VALIDATE_MS (5 minutes) for Validate enabled again.
+        """
+        batch_status = self._latest_metadata_batch_status()
+        log.info("click_validate: latest Metadata batch status=%r", batch_status)
+        if batch_status.lower() == "failed":
+            raise AssertionError(
+                "click_validate: latest Metadata batch is Failed; Validate will not run."
+            )
         btn = self._loc(VALIDATE)
+        log.info("click_validate: waiting for Validate to be enabled")
         expect(btn).to_be_enabled(timeout=30_000)
+        log.info("click_validate: found Validate enabled")
+        log.info("click_validate: clicking Validate")
         btn.click()
-        log.info("Waiting for Validation to finish - waiting up to 5 minutes")
-        expect(btn).to_be_disabled(timeout=self.DEFAULT_MS)
-        expect(btn).to_be_enabled(timeout=self.VALIDATE_MS)
-        log.info("Validation finished; Validate is enabled again")
+        log.info("click_validate: clicked Validate")
+        control = self._loc(VALIDATE_CONTROL)
+        log.info("click_validate: waiting to see Validating...")
+        expect(control).to_have_text("Validating...", timeout=self.VALIDATE_STARTED_MS)
+        log.info("click_validate: seeing Validating...; waiting for job to finish (up to 5 minutes)")
+        expect(control).to_have_text("Validate", timeout=self.VALIDATE_MS)
+        expect(control).to_be_enabled(timeout=10_000)
+        log.info("click_validate: found Validate enabled again")
 
     def upload_metadata_file(self, absolute_path: Path) -> None:
         """Choose one TSV, Upload, wait for ingest, then wait until Validate enables (PBAC / Katalon uploadMetadataUI).

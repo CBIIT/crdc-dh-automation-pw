@@ -122,7 +122,7 @@ def test_TC_CRDCDH_4027_SdmCreateAndValidate(hub: Hub) -> None:
     detail.verify_upload_errors_modal(TC_UNKNOWN_NODE)
     log.info("SDM Hub rejects an undefined node type as expected for %s", submission_name)
 
-    # 6. Real SDM metadata: upload the three TSVs, click Validate (waits up to 5 minutes), then
+    # 6. Real SDM metadata: upload the three TSVs, click Validate (waits up to 5 minutes after ingest), then
     #    compare the Validation Results table with the expected files per node, severity and
     #    issue type. Only runs when VERIFY_SDM_DATA_VALIDATION is True.
     if VERIFY_SDM_DATA_VALIDATION:
