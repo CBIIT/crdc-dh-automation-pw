@@ -78,6 +78,27 @@ def test_published_notes_oracle_lines_first_section_cap() -> None:
 
 
 @pytest.mark.unit
+def test_published_notes_oracle_unescapes_markdown_brackets() -> None:
+    """Hub innerText shows [Bug Fix], not the markdown source \\[Bug Fix\\]."""
+    body = (
+        "## 3.7.2 (Released 12/18/2026)\n\n"
+        "### Data Submission\n"
+        "- \\[Bug Fix\\]: Resolved a node-specific data display issue in Data Explorer.\n"
+        "### Security & Infrastructure\n"
+        "- Mitigated multiple high-severity Common Vulnerabilities and Exposures (CVE) issues"
+        " across the system to enhance security.\n"
+    )
+    assert published_notes_oracle_lines(body) == [
+        "3.7.2 (Released 12/18/2026)",
+        "Data Submission",
+        "[Bug Fix]: Resolved a node-specific data display issue in Data Explorer.",
+        "Security & Infrastructure",
+        "Mitigated multiple high-severity Common Vulnerabilities and Exposures (CVE) issues"
+        " across the system to enhance security.",
+    ]
+
+
+@pytest.mark.unit
 def test_published_notes_oracle_lines_drop_trailing_hard_break_backslash() -> None:
     body = (
         "## 3.7.1 (Released 11/16/2026)\n\n"
