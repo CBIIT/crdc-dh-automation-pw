@@ -548,7 +548,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | **One DS validation case** (e.g. TC08) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
 | Auxiliary CRDCDH-3913 / 4006 / 4027 | `pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027` |
 | CRDCDH-3948 SR TC01–TC04 | `pytest -m CRDC_SubmissionRequests -k 3948` |
-| CRDCDH-3948 TC03 only (4007 return-to-user modal) | `pytest -m CRDC_SubmissionRequests -k TC03_3948` — needs FE **CRDCDH-4010** on the Hub env |
+| CRDCDH-3948 TC03 only (4007 return-to-user modal) | `pytest -m CRDC_SubmissionRequests -k TC03_CRDCDH_3948` — needs FE **CRDCDH-4010** on the Hub env |
 | CRDCDH-3952 Section D date tooltips | `pytest -m CRDC_SubmissionRequests -k 3952` |
 | TC18 file only | `pytest tests/AuxiliaryTests/test_TC18_LoginAllRolesAndSwitchUser.py` |
 | Against QA2 | `CRDC_PROFILE=qa2 pytest -m CRDC_Auxiliary` |
