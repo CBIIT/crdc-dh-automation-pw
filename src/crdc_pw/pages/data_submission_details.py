@@ -1,4 +1,4 @@
-"""Data Submission detail: upload, validate, Validation Results, error-details dialog.
+"""Data Submission detail: upload, validate, Validation Results, Data View, error-details dialog.
 
 Construct DataSubmissionDetailPage(hub) after opening a submission from the list.
 TSV oracles stay in utils/validation_results.py.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Mapping
@@ -17,13 +18,20 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from crdc_pw.locators.loader import repo_root
 from crdc_pw.pages.base import BasePage
+from crdc_pw.utils.ui_helpers import (
+    assert_button_selected,
+    verify_tooltip_on_hover_page,
+    wait_for_button_stable,
+)
 from crdc_pw.utils.validation_results import (
     CrossValidationRow,
+    check_cv_export_filename,
+    check_export_filename,
+    count_csv_data_rows_excluding_header,
     diff_error_details_dialog_issues,
     diff_upload_errors,
     diff_validation_results,
     expected_error_detail_issues_for_row,
-    check_export_filename,
     find_expected_validation_results_tsv,
     list_nodes_from_expected_validation_results_folder,
     list_tsv_files_and_nodes_for_tc,
@@ -31,6 +39,7 @@ from crdc_pw.utils.validation_results import (
     load_expected_upload_errors,
     load_expected_validation_results_tsv,
     load_validation_results_mappings,
+    normalize_quotes,
     unique_severity_issue_type_pairs_from_expected_tsv,
 )
 
@@ -39,6 +48,7 @@ log = logging.getLogger("crdc_pw.data_submission_details")
 # QA automation DS create + summary header oracles (Katalon utilities.DataSubmissions static defaults)
 DS_AUTOMATION_STUDY_CREATE = "autoQA - AutomationQA_Study"
 DS_AUTOMATION_STUDY_CV = "autoQA - AutomationQA_CV"
+DS_AUTOMATION_STUDY_CV_3138 = "autoQA - AutomationQA_CV-CRDCDH-3138"
 DS_EXPECTED_STUDY_HEADER = "autoQA"
 DS_EXPECTED_PROGRAM = "AUTOPROGRAM"
 DS_EXPECTED_SUBMISSION_TYPE_NEW = "New/Update"
@@ -70,6 +80,8 @@ UPLOAD_MODEL_VERSION = "CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/Mo
 UPLOAD = "CRDC/DataSubmissions/Upload-Btn"
 UPLOADING = "CRDC/DataSubmissions/Validation/Uploading-Text"
 VALIDATE = "CRDC/DataSubmissions/Validate-Btn"
+# Text locator above can miss while Hub swaps the Validate label during the job.
+VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Validate-Btn"
 VR_TAB = "CRDC/DataSubmissions/Validation/ValidationResults-Tab"
 VR_EXPANDED = "CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn"
 VR_NODE = "CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"
@@ -78,6 +90,7 @@ VR_ISSUE = "CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"
 VR_HEADERS = "CRDC/DataSubmissions/Validation/Table-Headers"
 VR_ROW = "CRDC/DataSubmissions/Validation/Table-Row"
 VR_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResults"
+VR_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResultsTooltip"
 _EXPORT_DOWNLOAD_DIR = repo_root() / "test-results" / "downloads"
 
 ERR_DIALOG = "CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/Dialog"
@@ -100,6 +113,9 @@ VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Va
 VALIDATION_TYPE_METADATA = (
     "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-Metadata-RadioBtn"
 )
+VALIDATION_TYPE_BOTH = (
+    "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-Both-RadioBtn"
+)
 VALIDATION_TARGET_ALL = (
     "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationTarget-AllUploadedData-RadioBtn"
 )
@@ -109,7 +125,14 @@ VALIDATION_TARGET_NEW = (
 SUMMARY_COLLABORATORS_BTN = "CRDC/AILocators/DataSubmissions/Detail/Summary/Collaborators-Btn"
 SUMMARY_HEADER_ROOT = "CRDC/AILocators/DataSubmissions/Detail/Summary/SummaryHeader-Root"
 _TRUNCATED = 15
-_UPLOAD_MS = 60_000
+# Katalon uploadFolder waits up to 180s for Uploading-Text to disappear.
+_UPLOAD_MS = 180_000
+# CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
+_UA_NO_UPLOADING_MS = 120_000
+# Katalon selectValidationTypeBoth: waitUntilNoBatchUploading(180, 10).
+_UA_BOTH_NO_UPLOADING_MS = 180_000
+_UA_BOTH_STABLE_MS = 10_000
+_UA_POLL_MS = 150
 # PBAC single-TSV upload (Katalon uploadMetadataUI parity) — longer than upload_folder.
 _PBAC_UPLOAD_HIDDEN_MS = 120_000
 _PBAC_VALIDATE_ENABLE_S = 120
@@ -119,6 +142,12 @@ _SUBMIT_DIALOG = "CRDC/AILocators/DataSubmissions/SubmitDialog/Dialog"
 _SUBMIT_DIALOG_YES = "CRDC/AILocators/DataSubmissions/SubmitDialog/Confirm-Btn"
 _CROSS_VALIDATE = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn"
 _ACTION_RELEASE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Release-Btn"
+_RELEASE_CONFIRMATION_TXT = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmation-Txt"
+)
+_RELEASE_CONFIRM_RELEASE = (
+    "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseCrossValidationConfirmRelease-Btn"
+)
 _RELEASE_CONFIRMATION_YES = "CRDC/AILocators/DataSubmissions/Detail/Actions/ReleaseConfirmationYes-Btn"
 _ACTION_COMPLETE = "CRDC/AILocators/DataSubmissions/Detail/Actions/Complete-Btn"
 _ACTION_REJECT = "CRDC/AILocators/DataSubmissions/Detail/Actions/Reject-Btn"
@@ -136,8 +165,28 @@ HISTORY_ITEM0_STATUS = "CRDC/AILocators/DataSubmissions/HistoryDialog/Item0-Stat
 CV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/CrossValidation-Tab"
 CV_TABLE = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table"
 CV_TABLE_ROW = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-DataRow"
+CV_TABLE_BODY = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Table-Body"
+CV_EXPORT = "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidation-Btn"
+CV_EXPORT_TOOLTIP = (
+    "CRDC/AILocators/DataSubmissions/Detail/CrossValidation/Filters/ExportCrossValidationTooltip"
+)
 _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
+
+_DV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab"
+_DV_PAGINATION = "CRDC/General/Pagination-Toolbar"
+_DV_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn"
+_DV_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-DataViewTooltip"
+_DV_NODE_TYPE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn"
+_DV_NODE_OPTION = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option"
+_DV_DELETE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn"
+_DV_DELETE_TOOLTIP = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Tooltip"
+_DV_HEADER_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx"
+_DV_ROW_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx"
+_DV_DELETION_ALERT = "CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert"
+_DV_DELETE_DIALOG = "CRDC/AILocators/DeleteDialog/Dialog"
+_DV_DELETE_CONFIRM = "CRDC/AILocators/DeleteDialog/Confirm-Btn"
+_DV_TABLE_ROW = "CRDC/AILocators/GenericTable/TableRow"
 
 
 def _header_index(names: list[str], wanted: str) -> int:
@@ -150,8 +199,12 @@ def _header_index(names: list[str], wanted: str) -> int:
 
 
 class DataSubmissionDetailPage(BasePage):
-    """Open submission: metadata upload, Validate, Validation Results table."""
+    """Open submission: metadata upload, Validate, Validation Results, Data View."""
 
+    # After click, Hub shows Validating... then Validate again. Katalon clickValidateButton
+    # waits 30s for the job to start, then 5 minutes because CTDC can take a few minutes.
+    # Ingest is already done (upload_folder 180s).
+    VALIDATE_STARTED_MS = 30_000
     VALIDATE_MS = 300_000
 
     @property
@@ -184,6 +237,11 @@ class DataSubmissionDetailPage(BasePage):
         return self._loc(VALIDATION_TYPE_METADATA)
 
     @property
+    def validation_type_both_radio(self) -> Locator:
+        """Validation Type: Both (metadata and data files)."""
+        return self._loc(VALIDATION_TYPE_BOTH)
+
+    @property
     def validation_target_all_radio(self) -> Locator:
         """Validation Target: All Uploaded Data."""
         return self._loc(VALIDATION_TARGET_ALL)
@@ -214,6 +272,51 @@ class DataSubmissionDetailPage(BasePage):
         return self._loc(_CROSS_VALIDATE)
 
     @property
+    def data_view_pagination(self) -> Locator:
+        """Return the pagination toolbars on the open Data View tab."""
+        return self._loc(_DV_PAGINATION)
+
+    @property
+    def data_view_export_buttons(self) -> Locator:
+        """Return the Data View export buttons above and below the table."""
+        return self._loc(_DV_EXPORT)
+
+    @property
+    def data_view_export_tooltip(self) -> Locator:
+        """Return the wrapper carrying the Data View export label."""
+        return self._loc(_DV_EXPORT_TOOLTIP).first
+
+    @property
+    def data_view_delete_tooltip(self) -> Locator:
+        """Return the wrapper that receives hover events even when Delete is disabled."""
+        return self._loc(_DV_DELETE_TOOLTIP).first
+
+    @property
+    def validation_results_export_buttons(self) -> Locator:
+        """Return both Validation Results export buttons."""
+        return self._loc(VR_EXPORT)
+
+    @property
+    def validation_results_export_tooltip(self) -> Locator:
+        """Return the hover target for the Validation Results export tooltip."""
+        return self._loc(VR_EXPORT_TOOLTIP).first
+
+    @property
+    def cv_table_body(self) -> Locator:
+        """Cross Validation generic-table-body (empty copy or rows)."""
+        return self._loc(CV_TABLE_BODY)
+
+    @property
+    def cv_export_button(self) -> Locator:
+        """Export on the Cross Validation Results toolbar (top and bottom instances)."""
+        return self._loc(CV_EXPORT)
+
+    @property
+    def cv_export_tooltip(self) -> Locator:
+        """Hover target for the Cross Validation export tooltip."""
+        return self._loc(CV_EXPORT_TOOLTIP)
+
+    @property
     def complete_button(self) -> Locator:
         """Complete action (after Release)."""
         return self._loc(_ACTION_COMPLETE)
@@ -222,6 +325,26 @@ class DataSubmissionDetailPage(BasePage):
     def complete_confirmation_yes(self) -> Locator:
         """Yes button on the Complete confirmation dialog."""
         return self._loc(_COMPLETE_CONFIRMATION_YES)
+
+    @property
+    def release_button(self) -> Locator:
+        """Release action (Dcp after Submit; enabled after Cross Validate on a first release)."""
+        return self._loc(_ACTION_RELEASE)
+
+    @property
+    def confirm_release_button(self) -> Locator:
+        """Confirm Release on the Release confirmation dialog."""
+        return self._loc(_RELEASE_CONFIRM_RELEASE)
+
+    @property
+    def cancel_button(self) -> Locator:
+        """Cancel on an action dialog (Release confirmation, and similar)."""
+        return self._loc(_ACTION_CANCEL)
+
+    @property
+    def release_confirmation_text(self) -> Locator:
+        """Body copy on the Release dialog when other submissions for the study are ongoing."""
+        return self._loc(_RELEASE_CONFIRMATION_TXT)
 
     @property
     def full_history_button(self) -> Locator:
@@ -409,7 +532,7 @@ class DataSubmissionDetailPage(BasePage):
         return "concat(" + ", \"'\", ".join(f"'{p}'" for p in parts) + ")"
 
     def upload_folder(self, tc_name: str, root: Path | None = None) -> None:
-        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (skips expected-ValidationResults)."""
+        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (up to 180s; skips expected-ValidationResults)."""
         files, _nodes = list_tsv_files_and_nodes_for_tc(tc_name, root=root or repo_root())
         if not files:
             return
@@ -425,15 +548,69 @@ class DataSubmissionDetailPage(BasePage):
         uploading.wait_for(state="hidden", timeout=_UPLOAD_MS)
         log.info("Upload finished for %s (%s files)", tc_name, len(files))
 
-    def click_validate(self) -> None:
-        """Click Validate, wait until disabled then enabled again (Katalon up to 5 minutes)."""
-        btn = self._loc(VALIDATE)
+    def select_validation_type_both(self) -> None:
+        """Wait until Upload Activities is not Uploading, then click Validation Type Both.
+
+        Katalon selectValidationTypeBoth: waitUntilNoBatchUploading(180, 10) then a native
+        click. A data-file CLI run creates two batches; a single Uploading-gone check can
+        return in the gap. Playwright click, not JS (JS succeeds on a disabled radio).
+        """
+        self.wait_for_upload_activities_no_uploading(
+            timeout_ms=_UA_BOTH_NO_UPLOADING_MS, stable_ms=_UA_BOTH_STABLE_MS
+        )
+        btn = self.validation_type_both_radio.first
         expect(btn).to_be_enabled(timeout=30_000)
         btn.click()
-        log.info("Waiting for Validation to finish - waiting up to 5 minutes")
-        expect(btn).to_be_disabled(timeout=self.DEFAULT_MS)
-        expect(btn).to_be_enabled(timeout=self.VALIDATE_MS)
-        log.info("Validation finished; Validate is enabled again")
+        assert_button_selected(self.validation_type_both_radio, True)
+        log.info("Validation Type Both is selected")
+
+    def _latest_metadata_batch_status(self) -> str:
+        """Status of the first Metadata row in Upload Activities (newest first), or empty."""
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            type_i = self._first_header_index(headers, _UA_TYPE_HEADERS)
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            if min(type_i, status_i) < 0:
+                return ""
+            rows = self._read_table_rows_full_text(self._loc(_UA_ROW))
+            for cells in rows:
+                if len(cells) <= max(type_i, status_i):
+                    continue
+                if cells[type_i].strip().lower() != "metadata":
+                    continue
+                return cells[status_i].strip()
+        except Exception as exc:
+            log.info("latest Metadata batch status unread: %s", exc)
+        return ""
+
+    def click_validate(self) -> None:
+        """Click Validate and wait until it is enabled again (validation finished).
+
+        upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
+        stops here so a dead ingest does not sit on Validate. After click, Hub sets the
+        same data-testid button to Validating... (disabled). Wait for that label, then
+        VALIDATE_MS (5 minutes) for Validate enabled again.
+        """
+        batch_status = self._latest_metadata_batch_status()
+        log.info("click_validate: latest Metadata batch status=%r", batch_status)
+        if batch_status.lower() == "failed":
+            raise AssertionError(
+                "click_validate: latest Metadata batch is Failed; Validate will not run."
+            )
+        btn = self._loc(VALIDATE)
+        log.info("click_validate: waiting for Validate to be enabled")
+        expect(btn).to_be_enabled(timeout=30_000)
+        log.info("click_validate: found Validate enabled")
+        log.info("click_validate: clicking Validate")
+        btn.click()
+        log.info("click_validate: clicked Validate")
+        control = self._loc(VALIDATE_CONTROL)
+        log.info("click_validate: waiting to see Validating...")
+        expect(control).to_have_text("Validating...", timeout=self.VALIDATE_STARTED_MS)
+        log.info("click_validate: seeing Validating...; waiting for job to finish (up to 5 minutes)")
+        expect(control).to_have_text("Validate", timeout=self.VALIDATE_MS)
+        expect(control).to_be_enabled(timeout=10_000)
+        log.info("click_validate: found Validate enabled again")
 
     def upload_metadata_file(self, absolute_path: Path) -> None:
         """Choose one TSV, Upload, wait for ingest, then wait until Validate enables (PBAC / Katalon uploadMetadataUI).
@@ -501,6 +678,31 @@ class DataSubmissionDetailPage(BasePage):
         btn.wait_for(state="visible", timeout=30_000)
         btn.click()
 
+    def reject(self, comment: str) -> None:
+        """Reject this submission: open the dialog, fill the justification, confirm."""
+        btn = self.reject_button.first
+        btn.wait_for(state="visible")
+        log.info("Rejecting data submission")
+        btn.click()
+        self.reject_comment.first.fill(comment)
+        self.confirm_reject_button.first.click()
+
+    def complete(self) -> None:
+        """Complete a Released submission: Yes on the dialog, wait until status is Completed.
+
+        Katalon completeDataSubmission plus waitForSubmissionStatus Completed.
+        """
+        btn = self.complete_button.first
+        btn.wait_for(state="visible")
+        log.info("Completing data submission")
+        btn.click()
+        yes = self.complete_confirmation_yes.first
+        expect(yes).to_be_visible(timeout=30_000)
+        expect(yes).to_be_enabled(timeout=30_000)
+        yes.click()
+        expect(self.status_label).to_have_text("Completed", timeout=30_000)
+        log.info("Submission status is Completed")
+
     def is_admin_submit_enabled(self, *, timeout_ms: int = 30_000) -> bool:
         """True if Admin Submit is visible and enabled (after validate with invalid metadata)."""
         admin_submit = self._loc(_ACTION_ADMIN_SUBMIT).first
@@ -536,10 +738,14 @@ class DataSubmissionDetailPage(BasePage):
         complete = self._loc(_ACTION_COMPLETE).first
         return cross.is_visible() or release.is_visible() or complete.is_visible()
 
-    def open_validation_results(self) -> None:
-        """Validation Results tab, then aggregated/expanded view with filters visible."""
+    def open_validation_results_tab(self) -> None:
+        """Open Validation Results without requiring issues or expanded filters."""
         self._loc(VR_TAB).click()
         self.wait_loading_spinner_gone()
+
+    def open_validation_results(self) -> None:
+        """Validation Results tab, then aggregated/expanded view with filters visible."""
+        self.open_validation_results_tab()
         self._ensure_validation_results_expanded()
 
     # --- Validation Results export (Katalon CRDCDH-1035) ---
@@ -565,10 +771,9 @@ class DataSubmissionDetailPage(BasePage):
 
     def verify_validation_results_export_enabled(self) -> None:
         """Validation Results tab: the export button is visible and enabled (Katalon verifyButtonEnabled true)."""
-        self._loc(VR_TAB).click()
-        self.wait_loading_spinner_gone()
+        self.open_validation_results_tab()
         # The table has an export icon above and below it; Katalon used the first match.
-        export = self._loc(VR_EXPORT).first
+        export = self.validation_results_export_buttons.first
         export.wait_for(state="visible")
         expect(export).to_be_enabled()
         log.info("Validation Results export button is enabled for %s", self._hub.role)
@@ -593,6 +798,72 @@ class DataSubmissionDetailPage(BasePage):
         download.save_as(dest)
         log.info("Validation Results export verified: %s", name)
         return dest
+
+    def open_cross_validation_results(self) -> None:
+        """Cross Validation Results tab, then wait for the loading spinner."""
+        self._loc(CV_TAB).first.click()
+        self.wait_loading_spinner_gone()
+
+    def wait_for_cross_validation_table_rows(self, *, timeout_ms: int = 300_000) -> None:
+        """Open the CV tab and wait until a data row is visible (job finished with issues)."""
+        self.open_cross_validation_results()
+        self._loc(CV_TABLE_ROW).first.wait_for(state="visible", timeout=timeout_ms)
+
+    def verify_cross_validation_export_controls(self, *, enabled: bool, tooltip: str) -> None:
+        """Two export controls; first is enabled or disabled; hover tooltip equals tooltip.
+
+        Katalon verifyElementCount 2, verifyButtonEnabled, verifyTooltipOnHover on the CV tab.
+        """
+        buttons = self.cv_export_button
+        buttons.first.wait_for(state="visible")
+        n = buttons.count()
+        if n != 2:
+            raise AssertionError(f"Cross Validation export buttons: expected 2, found {n}")
+        if enabled:
+            expect(buttons.first).to_be_enabled()
+        else:
+            expect(buttons.first).to_be_disabled()
+        verify_tooltip_on_hover_page(self, self.cv_export_tooltip.first, tooltip)
+        log.info("Cross Validation export controls: count=2 enabled=%s", enabled)
+
+    def export_cross_validation_csv_and_verify(self, submission_name: str, *, timeout_s: float = 60) -> Path:
+        """Click CV export, check the CSV file name, and match data rows to the UI table.
+
+        Katalon clickCrossValidationExportAndVerifyDownloadedFileName plus
+        verifyCrossValidationExportCsvRowCountMatchesUi. UI count is every CV row
+        (50 per page, then Next), same as readCrossValidationResultsTableFromUI.
+        """
+        _EXPORT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
+            self.cv_export_button.first.click()
+        download = download_info.value
+        name = download.suggested_filename or ""
+        problem = check_cv_export_filename(name, submission_name)
+        if problem:
+            raise AssertionError(f"Cross Validation export: {problem}")
+        dest = _EXPORT_DOWNLOAD_DIR / name
+        download.save_as(dest)
+        ui_rows = self._count_cross_validation_table_rows()
+        csv_rows = count_csv_data_rows_excluding_header(dest)
+        if csv_rows != ui_rows:
+            raise AssertionError(
+                f"Cross Validation export: UI had {ui_rows} row(s), CSV has {csv_rows} data row(s) in {name}"
+            )
+        log.info("Cross Validation export verified: %s (%s data rows)", name, csv_rows)
+        return dest
+
+    def _count_cross_validation_table_rows(self) -> int:
+        """All CV data rows across pages (Katalon readCrossValidationResultsTableFromUI)."""
+        self.change_rows_per_page(_CV_ROWS_PER_PAGE)
+        total = 0
+        while True:
+            self.wait_for_generic_table_settled()
+            total += self._loc(CV_TABLE_ROW).count()
+            current, pages = self.read_current_page(), self.read_total_pages()
+            if current is None or pages is None or current >= pages:
+                break
+            self.go_to_next_page()
+        return total
 
     def _vr_node_filter_visible(self) -> bool:
         try:
@@ -762,7 +1033,7 @@ class DataSubmissionDetailPage(BasePage):
         self._loc(ERR_CLOSE).click()
         self._loc(ERR_DIALOG).wait_for(state="hidden", timeout=5_000)
 
-    # --- Upload Activities tab (Katalon verifyUploadActivitiesBatchRow / FailedErrorsModal) ---
+    # --- Upload Activities tab (Katalon waitForUploadActivitiesTableNoUploading / verifyUploadActivitiesBatchRow / FailedErrorsModal) ---
 
     @staticmethod
     def _first_header_index(names: list[str], candidates: tuple[str, ...]) -> int:
@@ -803,6 +1074,73 @@ class DataSubmissionDetailPage(BasePage):
         return (
             f"no {batch_type} batch with {expected_file_count} file(s) and status "
             f"{expected_status!r}; rows seen (type, files, status): {seen}"
+        )
+
+    def _upload_activities_uploading_problem(self) -> str | None:
+        """None when the table has rows and no Status is Uploading, else why not.
+
+        Returns a problem string on a missing table or a read error so the wait can keep
+        polling after a page reload (Katalon retried on exception).
+        """
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            if status_i < 0:
+                return f"Status column not found; headers are {headers}"
+            rows = self._read_table_rows_full_text(self._loc(_UA_ROW))
+            if not rows:
+                return "no batch rows in the Upload Activities table"
+            uploading = [
+                cells[status_i].strip()
+                for cells in rows
+                if len(cells) > status_i and cells[status_i].strip().lower() == "uploading"
+            ]
+        except Exception as exc:
+            return str(exc)
+        if uploading:
+            return f"still Uploading ({len(uploading)} row(s))"
+        return None
+
+    def wait_for_upload_activities_no_uploading(
+        self, timeout_ms: int = _UA_NO_UPLOADING_MS, *, stable_ms: int = 0
+    ) -> None:
+        """Poll until no Upload Activities Status is Uploading.
+
+        CLI batches can stay Uploading after the CLI process exits. Default 120s, same as
+        Katalon waitForUploadActivitiesTableNoUploading. Call after a page reload when the
+        test looks at Upload Activities after a CLI upload.
+
+        stable_ms (Katalon waitUntilNoBatchUploading) requires Uploading to stay gone that
+        long so a second batch cannot appear in the gap. Default 0 keeps TC11/TC102 waits.
+        """
+        deadline = time.monotonic() + timeout_ms / 1000
+        clear_since: float | None = None
+        last_problem: str | None = None
+        while time.monotonic() < deadline:
+            last_problem = self._upload_activities_uploading_problem()
+            if last_problem is None:
+                if stable_ms <= 0:
+                    log.info("Upload Activities: no Uploading status")
+                    return
+                if clear_since is None:
+                    clear_since = time.monotonic()
+                elif (time.monotonic() - clear_since) * 1000 >= stable_ms:
+                    log.info(
+                        "Upload Activities: no Uploading status for %.0fs",
+                        stable_ms / 1000,
+                    )
+                    return
+            else:
+                clear_since = None
+            self.page.wait_for_timeout(_UA_POLL_MS)
+        last_problem = self._upload_activities_uploading_problem()
+        detail = last_problem or (
+            f"Uploading cleared but did not stay gone for {stable_ms / 1000:.0f}s"
+            if stable_ms
+            else "still Uploading"
+        )
+        raise AssertionError(
+            f"Upload Activities still Uploading after {timeout_ms / 1000:.0f}s: {detail}"
         )
 
     def verify_upload_activities_batch_row(
@@ -870,14 +1208,20 @@ class DataSubmissionDetailPage(BasePage):
             except PlaywrightTimeoutError:
                 log.info("Upload Errors modal did not close cleanly")
         missing, extra = diff_upload_errors(expected, actual)
+        expected_sorted = sorted(normalize_quotes(item).strip() for item in expected)
+        actual_sorted = sorted(normalize_quotes(item).strip() for item in actual)
         log.info("Upload Errors modal: expected %d, actual %d", len(expected), len(actual))
         if missing or extra:
+            log.info("Upload Errors modal: expected but not in modal: %s", missing[:3])
+            log.info("Upload Errors modal: in modal but not expected: %s", extra[:3])
             raise AssertionError(
                 f"Upload Errors modal for {tc_name}: expected {len(expected)} error(s), "
                 f"actual {len(actual)}. Expected but not shown: {missing[:3]}"
                 f"{'...' if len(missing) > 3 else ''}. Shown but not expected: {extra[:3]}"
                 f"{'...' if len(extra) > 3 else ''}"
             )
+        log.info("[Upload Errors Modal] Expected: %s", expected_sorted)
+        log.info("[Upload Errors Modal] Actual: %s", actual_sorted)
 
     def verify_error_details_for_submitted_id(
         self,
@@ -957,6 +1301,118 @@ class DataSubmissionDetailPage(BasePage):
             raise AssertionError(
                 f"verifyErrorDetailsForSubmittedIdForTC: {len(errors)} mismatch(es). See log above."
             )
+
+    # --- Data View (TC02 / TC05 delete; Katalon deleteNodeFromDataView / deleteRowsFromDataView) ---
+
+    def open_data_view(self) -> None:
+        """Click the Data View tab and wait until the node filter is on screen."""
+        log.info("Data View: open tab")
+        self._loc(_DV_TAB).first.click()
+        self.wait_loading_spinner_gone()
+        self._loc(_DV_NODE_TYPE).first.wait_for(state="visible")
+        self.wait_for_generic_table_settled()
+
+    def _selected_data_view_node(self) -> str:
+        # Use the option text before CSS capitalization, as in NodeType-Option.
+        return (self._loc(_DV_NODE_TYPE).first.text_content() or "").strip()
+
+    def select_data_view_node(self, node: str) -> None:
+        """Choose Node Type and wait for that node's table to settle."""
+        log.info("Data View: select node %r", node)
+        if self._selected_data_view_node() == node:
+            self.wait_for_generic_table_settled()
+            return
+        dropdown = self._loc(_DV_NODE_TYPE)
+        rows = self._loc(_DV_TABLE_ROW)
+        before = self._table_fingerprint(rows)
+        self._select_dropdown(dropdown, self._loc(_DV_NODE_OPTION, node=node))
+        expect(dropdown.first).to_have_text(node)
+        self.wait_loading_spinner_gone()
+        self.wait_for_generic_table_settled(rows, previous=before)
+
+    def select_all_data_view_rows(self) -> None:
+        """Tick the header checkbox (Katalon deleteNodeFromDataView step 3)."""
+        log.info("Data View: select all rows")
+        box = self._loc(_DV_HEADER_CHECK).first
+        box.wait_for(state="visible")
+        box.click()
+
+    def select_first_data_view_rows(self, n: int) -> None:
+        """Tick the first n row checkboxes. Fails if fewer than n are visible."""
+        if n < 1:
+            raise ValueError(f"select_first_data_view_rows: n must be >= 1, got {n}")
+        boxes = self._loc(_DV_ROW_CHECK)
+        visible = boxes.count()
+        if visible < n:
+            raise AssertionError(
+                f"Data View: asked to select {n} rows but only {visible} checkboxes are visible"
+            )
+        log.info("Data View: select first %s of %s visible rows", n, visible)
+        for i in range(n):
+            boxes.nth(i).click()
+
+    def delete_selected_and_confirm(self) -> None:
+        """Click Delete, wait for the shared dialog, confirm (Katalon clickDataViewDeleteAndConfirm)."""
+        log.info("Data View: delete selected and confirm")
+        delete = self._loc(_DV_DELETE)
+        wait_for_button_stable(delete, enabled=True)
+        delete.first.click()
+        self._loc(_DV_DELETE_DIALOG).first.wait_for(state="visible")
+        self._loc(_DV_DELETE_CONFIRM).first.click()
+
+    def wait_deletion_done(self, timeout_s: float = 120) -> None:
+        """Wait for the deletion alert to appear, then disappear, then the table to settle.
+
+        Katalon waitForElementNotVisible also passes if the alert never showed. This requires it
+        to appear first (TC02 120s, TC05 60s).
+        """
+        alert = self._loc(_DV_DELETION_ALERT).first
+        appear_ms = min(30_000.0, timeout_s * 1000)
+        log.info("Data View: waiting for deletion alert (up to %ss)", timeout_s)
+        alert.wait_for(state="visible", timeout=appear_ms)
+        alert.wait_for(state="hidden", timeout=timeout_s * 1000)
+        self.wait_loading_spinner_gone()
+        self.wait_for_generic_table_settled()
+        log.info("Data View: deletion finished")
+
+    def data_view_total(self) -> int:
+        """Total entries from the Data View 'from-to of total' label; 0 if the label is missing."""
+        self.wait_for_generic_table_settled()
+        shown = self.read_displayed_rows()
+        return shown.total if shown else 0
+
+    def verify_data_view_empty(self, node: str) -> None:
+        """After delete-all: 0 visible rows on this node, or the node is gone from Node Type."""
+        selected = self._selected_data_view_node()
+        rows = self.read_visible_row_count()
+        if selected == node:
+            log.info("Data View %s after delete-all: %s visible rows", node, rows)
+            if rows != 0:
+                raise AssertionError(f"Data View {node}: {rows} rows still shown after delete-all")
+            return
+        if not self._data_view_has_node_option(node):
+            log.info("Data View %s after delete-all: node gone from Node Type options", node)
+            return
+        self.select_data_view_node(node)
+        rows = self.read_visible_row_count()
+        log.info("Data View %s after delete-all (reselected): %s visible rows", node, rows)
+        if rows != 0:
+            raise AssertionError(f"Data View {node}: {rows} rows still shown after delete-all")
+
+    def verify_data_view_total(self, expected: int) -> None:
+        """Pagination total equals expected (TC05: before minus deleted count)."""
+        actual = self.data_view_total()
+        log.info("Data View total | expected=%s actual=%s | %s", expected, actual, "Pass" if actual == expected else "Fail")
+        if actual != expected:
+            raise AssertionError(f"Data View total {actual}, expected {expected}")
+
+    def _data_view_has_node_option(self, node: str) -> bool:
+        """True when Node Type lists this node. Opens and closes the dropdown."""
+        self._loc(_DV_NODE_TYPE).first.click()
+        option = self._loc(_DV_NODE_OPTION, node=node)
+        exists = option.count() > 0
+        self.page.keyboard.press("Escape")
+        return exists
 
     def _select_li(self, dropdown: Locator, text: str) -> None:
         dropdown.first.wait_for(state="visible")

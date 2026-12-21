@@ -1,6 +1,6 @@
 """Hub chrome: the signed-in user menu in the desktop header.
 
-Used by list pages (open Manage Studies / Programs / Data Submissions) and by
+Used by list pages (open Manage Studies / Programs / Institutions / Data Submissions) and by
 the login fixture (is the username visible yet?). Tests can also read
 username() after login.
 """
@@ -81,6 +81,13 @@ class HeaderPage(BasePage):
         """User menu → Manage Programs. Katalon clickTab UserProfile-Dd then ManagePrograms-Link."""
         self.open_user_menu()
         link = self._loc(_MANAGE_PROGRAMS)
+        link.wait_for(state="visible")
+        link.click()
+
+    def open_manage_institutions(self) -> None:
+        """User menu → Manage Institutions. Katalon clickTab UserProfile-Dd then ManageInstitutions-Link."""
+        self.open_user_menu()
+        link = self._loc(_MANAGE_INSTITUTIONS)
         link.wait_for(state="visible")
         link.click()
 

@@ -90,3 +90,25 @@ def test_write_profile_overlays_cli_keys(tmp_path: Path) -> None:
     settings = load_settings(profile="qa", root=tmp_path)
     assert settings.api_url == "https://new/api/graphql"
     assert settings.submitter_api_token == "tok-123"
+
+
+@pytest.mark.unit
+def test_write_profile_overlays_mongo_keys(tmp_path: Path) -> None:
+    """MongoUri and MongoDatabase come from env so a self-hosted runner can inject DocumentDB."""
+    dest = tmp_path / "config"
+    dest.mkdir()
+    (dest / "qa.yaml.example").write_text(
+        "name: qa\nbase_url: https://hub-qa.datacommons.cancer.gov/\nMongoUri:\nMongoDatabase:\n",
+        encoding="utf-8",
+    )
+    write_profile_yaml(
+        tmp_path,
+        {
+            "CRDC_PROFILE": "qa",
+            "MongoUri": "mongodb://example/?tls=true",
+            "MongoDatabase": "crdc-datahub",
+        },
+    )
+    settings = load_settings(profile="qa", root=tmp_path)
+    assert settings.mongo_uri == "mongodb://example/?tls=true"
+    assert settings.mongo_database == "crdc-datahub"

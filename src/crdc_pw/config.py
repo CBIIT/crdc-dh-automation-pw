@@ -72,6 +72,16 @@ class Settings:
         """Submitter API token for the upload CLI (Katalon SubmitterApiToken). Empty when not configured."""
         return _yaml_str(self.data, "SubmitterApiToken")
 
+    @property
+    def mongo_uri(self) -> str:
+        """DocumentDB connection URI (Katalon G_MongoUri). Empty when not configured."""
+        return _yaml_str(self.data, "MongoUri")
+
+    @property
+    def mongo_database(self) -> str:
+        """DocumentDB database name (Katalon G_MongoDatabase). Empty when not configured."""
+        return _yaml_str(self.data, "MongoDatabase")
+
 
 def _yaml_str(data: dict[str, Any], key: str) -> str:
     """YAML value as stripped text. Missing keys become '' so role() does not KeyError."""
@@ -113,7 +123,7 @@ def write_profile_yaml(root: Path, environ: dict[str, str] | None = None) -> Pat
             # derived from the overridden base_url (Settings.api_url), not left on another host.
             data.pop("ApiUrl", None)
 
-    for key in ("ApiUrl", "SubmitterApiToken"):
+    for key in ("ApiUrl", "SubmitterApiToken", "MongoUri", "MongoDatabase"):
         value = env.get(key)
         if value is not None:
             data[key] = value

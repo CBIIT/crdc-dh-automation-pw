@@ -78,20 +78,14 @@ def test_TC25_CRDCDH_1051_VerifyDcpCrossValidation(hub: Hub) -> None:
     log.info("Assert Cross Validation Results match expected (%s rows)", len(actual))
 
     # 3a. Reject submission 2
-    expect(detail.reject_button.first).to_be_visible()
     log.info("Dcp rejecting submission 2 (%s)", submission_id_2)
-    detail.reject_button.first.click()
-    detail.reject_comment.first.fill("testing Reject")
-    detail.confirm_reject_button.first.click()
+    detail.reject("testing Reject")
     assert_element_text(detail.status_label, "Rejected")
     log.info("Assert submission 2 status is Rejected")
 
     # 3b. Reject submission 1
     detail.open_upload_activity(submission_id_1)
-    expect(detail.reject_button.first).to_be_visible()
     log.info("Dcp rejecting submission 1 (%s)", submission_id_1)
-    detail.reject_button.first.click()
-    detail.reject_comment.first.fill("testing Reject")
-    detail.confirm_reject_button.first.click()
+    detail.reject("testing Reject")
     assert_element_text(detail.status_label, "Rejected")
     log.info("Assert submission 1 status is Rejected")

@@ -1,5 +1,7 @@
 # role	Submitter
 # enabled	Y
+# hub_bug	CRDCDH-4077
+# note	study_external_url currently accepts study.com so Node Type has no study option; program_external_url Invalid string pattern still matches. Keep expected study TSV until Hub fix.
 Input Excel	Action	Params	Model
 InputFiles/CRDC/MetadataData/CRDCDH-2561_TC01			
 	open_data_submissions		

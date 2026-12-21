@@ -2,3 +2,5 @@
 
 AddStudy-Btn: "//a[.='Add Study']"
 Container: "//*[@data-testid='list-studies-container']"
+ExportStudies-Btn: "//*[@data-testid='export-studies-button']"
+ExportStudies-Tooltip: "//*[@data-testid='export-studies-tooltip']"

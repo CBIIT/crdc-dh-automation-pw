@@ -71,9 +71,7 @@ def test_TC06_CRDCDH_514_VerifyFullDataSubmissionHistory(hub: Hub) -> None:
     switch_user(hub, "Dcp")
     detail.open_upload_activity(submission_id)
     assert_element_text(detail.status_label, "Submitted")
-    detail.reject_button.first.click()
-    detail.reject_comment.first.fill("Rejecting")
-    detail.confirm_reject_button.first.click()
+    detail.reject("Rejecting")
 
     # 3. Submitter: status Rejected, validate again, refresh, submit again
     switch_user(hub, "Submitter")

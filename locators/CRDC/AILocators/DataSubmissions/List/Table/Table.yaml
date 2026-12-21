@@ -1,6 +1,7 @@
 # CRDC/AILocators/DataSubmissions/List/Table
 
 CreateDataSubmission-Btn: "//button[.='Create a Data Submission']"
+Empty-Txt: "//*[@data-testid='generic-table']//*[contains(normalize-space(.), 'You either do not have the appropriate permissions to view data submissions')]"
 SubmissionName-Link: "//a[contains(@href,'/data-submission/')]"
 Table: "//*[@data-testid='generic-table']"
 TableBody: "//*[@data-testid='generic-table-body']"

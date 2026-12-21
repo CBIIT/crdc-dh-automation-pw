@@ -7,6 +7,7 @@ Flow:
   2. GC mappings sheet has diagnosis → study_diagnosis_id
   3. TC08 expected TSV loads Error / Invalid integer value rows
   4. Matching UI rows Pass; missing, extra, or wrong issue Fail
+  5. CV export filename is {name}-cross-validation-results-YYYY-MM-DD.csv; CSV data rows skip the header
 """
 
 from __future__ import annotations
@@ -20,7 +21,9 @@ from crdc_pw.utils.validation_results import (
     diff_validation_results,
     expected_upload_errors_dir,
     expected_error_detail_issues_for_row,
+    check_cv_export_filename,
     check_export_filename,
+    count_csv_data_rows_excluding_header,
     find_expected_validation_results_tsv,
     list_nodes_from_expected_validation_results_folder,
     list_tsv_files_and_nodes_for_tc,
@@ -198,7 +201,7 @@ def test_diff_error_details_missing_or_mismatched_issue_fails(
     assert diff_error_details_dialog_issues(expected, actual)
 
 
-# --- Upload Errors modal oracle (887 TC101, 2864 TC102) ---
+# --- Upload Errors modal oracle (887 TC101, 2864 TC102, 1405 TC107) ---
 
 
 def test_parse_expected_errors_cell_plain_quoted_and_list() -> None:
@@ -207,6 +210,16 @@ def test_parse_expected_errors_cell_plain_quoted_and_list() -> None:
     assert parse_expected_errors_cell("['a', 'b']") == ["a", "b"]
     assert parse_expected_errors_cell("['a', \"b c\"]") == ["a", "b c"]
     assert parse_expected_errors_cell("['only']") == ["only"]
+    # TC107: one bracketed message that starts with a quote and ends with a period.
+    assert parse_expected_errors_cell(
+        '"[""GC_file_v11.0.3.tsv:line 2"": ""CDS-File-001"" is not in correct format '
+        'for file ID (property file_id). A correct file ID should look like '
+        '""dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8"".]"'
+    ) == [
+        '"GC_file_v11.0.3.tsv:line 2": "CDS-File-001" is not in correct format '
+        'for file ID (property file_id). A correct file ID should look like '
+        '"dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8".'
+    ]
 
 
 def test_parse_expected_errors_cell_blank_gives_nothing() -> None:
@@ -258,6 +271,14 @@ def test_expected_upload_errors_dir_is_not_the_validation_results_folder() -> No
             4,
             4,
             '"GC_study_v10.0.0.tsv": Column "study_acronym" is required to generate composite ID.',
+        ),
+        (
+            "CRDCDH-1405_TC107",
+            1,
+            3,
+            '"GC_file_v11.0.3.tsv:line 2": "CDS-File-001" is not in correct format for file ID '
+            '(property file_id). A correct file ID should look like '
+            '"dg.4DFC/e041576e-3595-5c8b-b0b3-272bc7cb6aa8".',
         ),
     ],
 )
@@ -337,6 +358,31 @@ def test_normalize_submission_name_for_export() -> None:
     assert normalize_submission_name_for_export("  My DS: name_1! ") == "My-DS-name1"
     assert normalize_submission_name_for_export("auto-test_20261117_12edbf") == "auto-test2026111712edbf"
     assert normalize_submission_name_for_export(None) == ""
+
+
+def test_check_cv_export_filename_accepts_valid_names() -> None:
+    """CV export names use -cross-validation-results-YYYY-MM-DD.csv, not the VR timestamp form."""
+    name = "auto-test20260309142645-cross-validation-results-2026-03-09.csv"
+    assert check_cv_export_filename(name) is None
+    assert check_cv_export_filename(name, "auto-test_20260309_142645") is None
+
+
+def test_check_cv_export_filename_rejects_vr_pattern_and_bad_prefix() -> None:
+    """A Validation Results timestamp name is not a CV export; prefix must match when given."""
+    vr = "auto-test20260309142645-2026-03-09T151725.csv"
+    assert "does not match" in (check_cv_export_filename(vr) or "")
+    problem = check_cv_export_filename(
+        "other-name-cross-validation-results-2026-03-09.csv", "auto-test_2026"
+    )
+    assert problem is not None and "does not start with" in problem
+
+
+def test_count_csv_data_rows_excluding_header() -> None:
+    """Header is not counted; quoted commas stay one row; blank lines are skipped."""
+    text = 'a,b\n1,"x,y"\n2,z\n\n'
+    assert count_csv_data_rows_excluding_header(text) == 2
+    assert count_csv_data_rows_excluding_header("") == 0
+    assert count_csv_data_rows_excluding_header("only-header\n") == 0
 
 
 # --- Cross Validation Results (Katalon verifyCrossValidationResultsVsExpected) ---

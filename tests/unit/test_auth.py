@@ -18,6 +18,7 @@ import pytest
 from crdc_pw.auth import storage_state_path, username_matches_role
 from crdc_pw.config import Settings
 from crdc_pw.locators.loader import repo_root
+from crdc_pw.pages.login import EMAIL, POST_OTP_STEPS, POST_PASSWORD_RETRY_STEPS, POST_PASSWORD_STEPS
 
 
 @pytest.mark.unit
@@ -45,6 +46,14 @@ def test_empty_or_other_name_does_not_match() -> None:
     """Missing header or a different account is not a match."""
     assert not username_matches_role("", "Admin")
     assert not username_matches_role("PBAC.SUBMITTER-AUTOMATION", "Admin")
+
+
+@pytest.mark.unit
+def test_post_password_retry_watches_email_after_first_attempt() -> None:
+    """Katalon only treats email/password as a bounce after otpAttempts > 0."""
+    assert EMAIL not in POST_PASSWORD_STEPS
+    assert POST_PASSWORD_RETRY_STEPS[-1] == EMAIL
+    assert EMAIL in POST_OTP_STEPS
 
 
 @pytest.mark.unit

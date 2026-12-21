@@ -96,6 +96,7 @@ The workflow in this repo is a standalone placeholder. The shared pipeline repo 
      |---|---|---|
      | `<Role>Email`, `<Role>Password`, `<Role>Secret` for `Admin`, `Fedlead`, `Dcp`, `Submitter`, `User`, `Master` | secrets | login (Login.gov plus TOTP seed) |
      | `SubmitterApiToken` | secret | upload CLI cases (the test fails without it) |
+     | `MongoUri`, `MongoDatabase` | secret, optional | Auxiliary TC11 DocumentDB. GitHub-hosted runners cannot reach DocDB; leave unset so TC11 skips. A self-hosted runner on the NIH network can set them. |
      | `BASE_URL` | variable, optional | overrides the Hub URL in the example file. Unless `ApiUrl` is also set, the API URL is derived from it (`<base url>api/graphql`), so the browser and the CLI use the same host. |
      | `ApiUrl` | variable, optional | only if the API host differs from `<base url>api/graphql`. Without a `BASE_URL` override, an unset `ApiUrl` keeps the example's own value. |
 
@@ -104,7 +105,7 @@ The workflow in this repo is a standalone placeholder. The shared pipeline repo 
 5. Upload `reports/` (lower case, which differs from the `Reports/` folder `commons-automation` writes). Do not upload `test-results/`: it holds traces, and public-repo artifacts are downloadable by anyone signed in to GitHub.
 6. Give the job `permissions: contents: read`.
 
-Environment prerequisites that no pipeline sets up: Data Explorer TC201 needs the `automation_CompletedStudy` study seeded on the environment, and the Release Notes test (CRDCDH-4006) reads the release notes from a GitHub branch named like the profile, so a `dev` profile needs a `dev` branch there.
+Environment prerequisites that no pipeline sets up: Hub studies / programs / users after a wipe ([docs/environment-seed-checklist.md](../docs/environment-seed-checklist.md)), Data Explorer TC201 needs the `automation_CompletedStudy` study seeded on the environment, and the Release Notes test (CRDCDH-4006) reads the release notes from a GitHub branch named like the profile, so a `dev` profile needs a `dev` branch there.
 
 ## Local vs Actions
 

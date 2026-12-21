@@ -56,6 +56,8 @@ def test_example_files_are_committed() -> None:
             assert f"{role}Email" in data
             assert f"{role}Password" in data
             assert f"{role}Secret" in data
+        assert "MongoUri" in data
+        assert "MongoDatabase" in data
 
 
 @pytest.mark.unit
@@ -116,6 +118,8 @@ def test_api_url_defaults_from_base_url_and_token_is_blank_in_examples(tmp_path:
         assert settings.config_path.name == f"{name}.yaml.example"
         assert settings.api_url == f"{settings.base_url}api/graphql"
         assert settings.submitter_api_token == ""
+        assert settings.mongo_uri == ""
+        assert settings.mongo_database == ""
 
     (tmp_path / "config" / "qa.yaml").write_text(
         "base_url: https://hub-qa.datacommons.cancer.gov/\n", encoding="utf-8"

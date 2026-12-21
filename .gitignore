@@ -16,6 +16,9 @@ build/
 
 # One file per Katalon profile (URL + Login.gov secrets). Copy from *.yaml.example.
 config/*.yaml
+# DocumentDB TLS CA bundle (tlsCAFile on MongoUri). Never commit.
+*.pem
+config/*.pem
 
 auth/
 
@@ -25,6 +28,8 @@ playwright/.cache/
 blob-report/
 traces/
 .DS_Store
+# CLI writes these next to manifests; tests copy the manifest to a temp dir.
+InputFiles/**/*-final.tsv
 reports/
 OutputFiles/
 uv.lock

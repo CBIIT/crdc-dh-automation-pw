@@ -12,8 +12,9 @@ Flow:
      (demo2.pdf) and a file that is not in the folder, so the CLI finds invalid files
   3. The CLI's upload report has, for each file, the errors in CRDCDH-697_TC13/expected/*.tsv
 
-Differences from Katalon: it only logged a warning when the CLI output lacked the success lines, and it
-did not say so; here the upload is told to expect validation errors, and step 3 is the check.
+Differences from Katalon: it only logged a warning when the CLI output lacked the success lines. Here
+the upload is told to expect validation errors so those lines are not required; a non-zero exit and
+the CLI failure markers still fail the test, as Katalon did. Step 3 is the per-file check.
 """
 
 from __future__ import annotations
@@ -32,8 +33,7 @@ log = logging.getLogger("crdc_pw.tc697_13")
 
 TC_NAME = "CRDCDH-697_TC13"
 
-pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression]
-
+pytestmark = [pytest.mark.CRDC_DataFileUpload, pytest.mark.CRDC_Regression, pytest.mark.CRDC_Parallel]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC13_CRDCDH_697_VerifyDataFileSizeAndMd5Mismatch(hub: Hub) -> None:

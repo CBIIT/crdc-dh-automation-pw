@@ -49,10 +49,28 @@ fixture hub  →  test (scenario + oracles)  →  page object  →  YAML locator
 
 **SR Fed Lead return:** `SubmissionRequestFormPage.inquire_submission_request` is CRDCDH-4007 confirm-only (“Return request to user” modal + AC copy); no review comment.
 
+## Suite markers (1:1 with Katalon)
+
+`pytestmark` is the Katalon suite list, not a guess from the folder or a sibling test.
+
+- **Source of truth:** sibling `crdc-dh-automation/Test Suites/CRDC_*.ts` `<testCaseId>` links for that case. Marker names match the file stem (`CRDC_Smoke.ts` → `CRDC_Smoke`).
+- Put **every** suite that links the case (Smoke, DataFileUpload, Regression, …) and **no others**. Do not add `CRDC_DSFlow` because the script lives under Data Submissions. Do not omit Regression because it is a union suite.
+- Check those `.ts` files before setting or copying `pytestmark`. Do not copy markers from a nearby test.
+- **PW-only** cases (no Katalon suite link) are explicit extras: document them and use `CRDC_Auxiliary` unless asked otherwise (TC18, CRDCDH-4006, CRDCDH-4027). `CRDC_DataValidation_Excel` is the TSV runner; it is extra to Katalon `CRDC_DataValidation.ts` membership. `CRDC_Parallel` is a PW extra for pytest-xdist (not a Katalon `.ts`); see **CRDC_Parallel** under Porting a Katalon case. Isolation-unsafe live cases stay off it; the Serial remainder is `not unit and not CRDC_Parallel` (no per-file Serial marker).
+- EnableAll is suite **setup** (`ci/run_suite.sh` / Katalon suite start), not a collected DataFileUpload / DSFlow test.
+
+Gap list: `docs/dev/katalon-suite-port-status.md`. What collects today: `docs/suite-catalog.md`.
+
 ## Porting a Katalon case
 
 - Keep the **TC name** in the pytest function / module (`test_TC08_ManageStudiesListAndFilter`).
-- Mark the case with the **Katalon suite name(s)** it belongs to (`CRDC_Auxiliary`, `CRDC_PBAC`, `CRDC_Smoke`, …). A case in both Auxiliary and Smoke gets both markers. Do not default every live test to `CRDC_Smoke`. New Hub cases with no Katalon suite yet go in `CRDC_Auxiliary`.
+- Set `pytestmark` from the suite-markers rule above. Do not default every live test to `CRDC_Smoke`.
+- **CRDC_Parallel:** after Katalon markers, add `pytest.mark.CRDC_Parallel` only if **all** of these hold. Do not copy it from a nearby test. Default is the Serial remainder (omit the marker).
+  1. Creates its own DS/SR **or** is read-only (no leftover guard on a shared study).
+  2. Does **not** Submit / Release / Complete on ATS, `AutomationQA_CV`, or another study another case uses.
+  3. Does **not** edit PBAC, users, or EnableAll.
+  4. Does **not** assert global list sort, pagination totals, or CSV row count vs UI total.
+  5. If it uploads metadata on a shared study, keys are unique (`prepare_unique_program_tsv`), not stock `program.tsv` (Excel VR stays off Parallel until keys are uniqued).
 - Port **steps and assertions**, not `WebUI.delay`, JS clicks, or stale-element retries.
 - New locators go in **YAML** under `locators/CRDC/`; add a **property** on the page; tests use `expect(studies.container)`. Do not import `CRDC/...` strings in tests.
 - Login / `closeBrowser` / viewport stay in the fixture. The pytest file is the Groovy **after** `loginToCrdcOtp`.
@@ -118,5 +136,5 @@ Do **not** use Javadoc linking or `{@link}` / `{@code}` wrappers. Refer to metho
 ## Safety
 
 - Do not paste Hub passwords or Login.gov TOTP secrets into scripts, rules, or docs.
-- FileLock on `auth/<profile>/<Role>.json.lock` serializes OTP for the same account. Parallel is opt-in: `pytest -m CRDC_Smoke -n 4` (do not put `-n` in addopts).
+- FileLock on `auth/<profile>/<Role>.json.lock` serializes OTP for the same account. Parallel is opt-in: `pytest -m CRDC_Parallel -n 4 --dist loadfile` (do not put `-n` in addopts; do not pass `-n` on Smoke, PBAC, or Regression).
 - Live tests: `pytest -m CRDC_Auxiliary -k TC08` or `pytest -m CRDC_Smoke`. Unit: `pytest tests/unit -m unit`. Each run writes `reports/report-YYYYMMDD-HHMMSS.html`. Failed Hub tests attach a screenshot to that report.

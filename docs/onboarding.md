@@ -32,18 +32,18 @@ The framework can:
 - Sign in through Login.gov with TOTP (one-time password)
 - Reuse a saved browser session so the next run does not pay OTP every time
 - Sign in as **Admin, Fedlead, Dcp, Submitter, User, and Master** and land on Hub (TC18)
-- Run the live suites below, using the same suite markers as Katalon
+- Run the live suites below, using the same suite markers as Katalon. Full list of cases per suite: [suite-catalog.md](suite-catalog.md)
 
 | Area | Marker(s) | Ported |
 |---|---|---|
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
-| Auxiliary | `CRDC_Auxiliary` | 6 of 13 runnable Katalon cases (lists and filters, sorting, pagination), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). Backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
-| PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, then EnableAllPermissions |
-| Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
+| Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
+| PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502, CRDCDH-2175, then EnableAllPermissions |
+| Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 13 of 15 DSFlow cases collected and 15 Data File Upload cases under `tests/DataSubmissions/GC/`. DSFlow TC14 and TC18 also use the upload CLI. |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
-Not here yet: notification emails, GraphQL/API cases, the Mongo case, PBAC manage-scope (TC16-TC17), the rest of the Auxiliary backlog, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
+Not here yet: notification emails, GraphQL/API cases, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
 
 ### End goal (after the port)
 
@@ -62,12 +62,11 @@ Replace the Katalon Hub suites with this repo so QA and CI run Playwright instea
 
 Where the remaining work stands:
 
-1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC15, the Smoke suite, TSV-driven data validation, the upload CLI, and CI on GitHub Actions (manual trigger)
-2. **Next:** the Auxiliary backlog ([auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md)): Manage Studies CSV export, Data View deletes, then Manage Studies / Programs create and edit
-3. **Then:** the rest of Data Submissions and Submission Requests
-4. **Non-browser oracles:** Mongo, GraphQL, Gmail (`utils/` already holds Excel, TSV, GitHub-raw and CLI helpers)
-5. **Notifications and remaining admin**
-6. **CI on every PR and on a schedule;** Katalon retired suite by suite
+1. **Done:** login and session reuse, shared UI helpers on `BasePage` (tables, MUI dropdowns, snackbars), PBAC TC01-TC17 plus CRDCDH-502 and CRDCDH-2175, the Smoke suite, the Auxiliary suite (13 of 13 runnable Katalon cases, including TC11 Mongo), TSV-driven data validation, Data File Upload (15 cases on the marker), the upload CLI, and CI on GitHub Actions (manual trigger)
+2. **Next:** DSFlow remainder, then Submission Requests — see [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md)
+3. **Non-browser oracles:** GraphQL, Gmail; Mongo is in `utils/mongo.py` (Auxiliary TC11 `find_one`, PBAC TC16/TC17 `count`, CLI `dataRecords` via `count_data_records`). Remaining Mongo: Data Explorer
+4. **Notifications and remaining admin**
+5. **CI on every PR and on a schedule;** Katalon retired suite by suite
 
 If you are joining during the port, expect new tests to show up as pytest files that still mention the Katalon case name in a comment.
 
@@ -127,7 +126,7 @@ flowchart TB
 | **hub** | `src/crdc_pw/hub.py` | Thin bag the fixture hands the test: this tab, this role, locators, settings. Not the Hub website |
 | **pages** | `src/crdc_pw/pages/` | One Hub screen each (`StudiesListPage`, `HeaderPage`, …). Clicks and reads. `BasePage` holds locator resolve, Hub timeouts, and shared table / dropdown / snackbar helpers |
 | **tests** | `tests/AuxiliaryTests/`, `tests/Pbac/`, `tests/SuiteSetup/`, `tests/DataSubmissions/`, `tests/DataValidation/` | Scenario + pass/fail. Same Katalon suite names (`CRDC_Auxiliary`, `CRDC_PBAC`, `CRDC_Smoke`, `CRDC_DataValidation`) |
-| **utils** | `src/crdc_pw/utils/` | Optional oracles (Excel, TOTP, GitHub raw). Not a screen |
+| **utils** | `src/crdc_pw/utils/` | Optional oracles (Excel, TOTP, GitHub raw, Mongo). Not a screen |
 
 How one live test runs:
 
@@ -175,8 +174,8 @@ flowchart LR
 crdc-dh-automation-pw/
 ├── tests/                  # pytest files (Katalon Test Case / Script)
 │   ├── conftest.py         # builds `hub`: browser + login  ← start here if login fails
-│   ├── AuxiliaryTests/     # lists and filters, sorting, pagination, TC18, CRDCDH-4006, CRDCDH-4027 (SDM)
-│   ├── Pbac/               # TC01–TC05 defaults; TC06–TC10 positives; TC11–TC15 UncheckedPermissions (orchestration in src/crdc_pw/utils/pbac_helpers.py)
+│   ├── AuxiliaryTests/     # numbered TCs at this level; CRDCDH-3913/, CRDCDH-4006/, CRDCDH-4027/ ticket folders
+│   ├── Pbac/               # TC01–TC17 at this level; CRDCDH-502/ and CRDCDH-2175/ (Katalon ticket folders)
 │   ├── SuiteSetup/         # EnableAllPermissions (CRDC_PBAC restore, Master)
 │   ├── DataSubmissions/    # DS flow by ticket folder (GC/CRDCDH-####/); metadata VR cases are under DataValidation/
 │   ├── DataValidation/     # TSV VR cases (Excel also supported): GC|ICDC|CTDC/<ticket>/TC*.tsv (mirrors Katalon DataSubmissions tree)
@@ -198,12 +197,16 @@ crdc-dh-automation-pw/
 ├── config/                 # dev / qa / qa2 (was Profiles/*.glbl)
 ├── auth/                   # saved Login.gov cookies (gitignored)
 ├── reports/                # HTML + failure screenshots (gitignored)
-└── docs/                   # onboarding, validation framework, port plans
+├── docs/                   # onboarding, suite catalog, Excel DS; port plans in docs/dev/
+├── ui/                     # local Flask test-runner (python launcher.py)
+└── launcher.py             # also launcher.command / launcher.bat
 ```
 
 | If you used this in Katalon | Look here instead |
 |---|---|
 | `Test Cases/CRDC/AuxiliaryTests/TC08_ManageStudiesListAndFilter` | `tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` |
+| `Test Cases/CRDC/AuxiliaryTests/CRDCDH-3913/TC01_CRDCDH-3913_ManageStudiesCsvExport` | `tests/AuxiliaryTests/CRDCDH-3913/test_TC01_CRDCDH-3913_ManageStudiesCsvExport.py` |
+| `Test Cases/CRDC/AuxiliaryTests/TC11_MongoDBQuerySubmissions` | `tests/AuxiliaryTests/test_TC11_MongoDBQuerySubmissions.py` |
 | `Scripts/CRDC/.../Script….groovy` | `tests/<Area>/test_TC##_….py` |
 | `WebUI.closeBrowser()` + `loginToCrdcOtp` at the top of every script | `tests/conftest.py` (`hub` fixture) |
 | `CustomKeywords.'utilities.Login.loginToCrdcOtp'` | `src/crdc_pw/auth.py` (called by the fixture, not the test) |
@@ -213,8 +216,8 @@ crdc-dh-automation-pw/
 | Object Repository `CRDC/Login/...` | `locators/CRDC/**/*.yaml` + `LocatorLoader` |
 | `Profiles/CRDC_QA.glbl` / `GlobalVariable` | `config/qa.yaml` |
 | Test Suite `CRDC_Smoke.ts` | `pytest -m CRDC_Smoke` (all 20 linked cases ported) |
-| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` — port backlog: [auxiliary-suite-port-plan.md](auxiliary-suite-port-plan.md) |
-| Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC05 defaults, TC06–TC10 positives, TC11–TC15 negatives, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
+| Test Suite `CRDC_Auxiliary.ts` | `pytest -m CRDC_Auxiliary` (13 of 13 runnable Katalon cases; TC15/TC16 and TC13/TC14 are combined create-then-edit; TC11 creates a DS then queries DocumentDB, skipped when Mongo is unset) |
+| Test Suite `CRDC_PBAC.ts` | `pytest -m CRDC_PBAC` — TC01–TC17, CRDCDH-502, CRDCDH-2175, then **EnableAllPermissions** last (conftest order); serial, no `-n` |
 | `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` | `tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Test Suite `CRDC_DataValidation.ts` | `pytest -m CRDC_DataValidation` |
 | `Test Cases/CRDC/DataSubmissions/GC/CRDCDH-686-Partial/TC08_...` | TSV: `tests/DataValidation/GC/CRDCDH-686-Partial/TC08_CRDCDH-686_VerifyInvalidIntegerValue.tsv` |
@@ -353,7 +356,7 @@ pytest
 
 **TC18** only asserts that each role landed on Hub (header username, URL is Data Commons, not Login.gov). It parametrizes `hub` across the six roles; there is no list page after login.
 
-**CRDCDH-4006** (`tests/AuxiliaryTests/test_TC_CRDCDH-4006_ReleaseNotesPage.py`, story CRDCDH-3974): footer → `/release-notes`, markdown visible, error alert hidden, CMS parity vs static-content branch, no YAML frontmatter in UI.
+**CRDCDH-4006** (`tests/AuxiliaryTests/CRDCDH-4006/test_TC_CRDCDH-4006_ReleaseNotesPage.py`, story CRDCDH-3974): footer → `/release-notes`, markdown visible, error alert hidden, CMS parity vs static-content branch, no YAML frontmatter in UI.
 
 **PBAC defaults TC01–TC05** (`tests/Pbac/test_TC0*_CRDC-PbacDefaultPermissions-*.py`): Admin phase uses `crdc_pw.utils.pbac_helpers.verify_role_defaults_as_admin` + `PBACPermissions.xlsx`. Self phase: **Fedlead, Dcp, Admin** compare `{Role}-self` on Profile; **Submitter, User** assert PBAC panels are **not** visible on Profile (Katalon `verifyPbacPermissionDefaults` Submitter-self / User-self branch). Fixture starts as Admin; TC02/04/05 call `switch_user`. TC03 stays Admin for Admin-self. Standalone `pytest -m CRDC_PBAC -k TC01` leaves roles at sheet defaults; full `pytest -m CRDC_PBAC` runs **EnableAllPermissions** last ([tests/SuiteSetup/test_EnableAllPermissions.py](../tests/SuiteSetup/test_EnableAllPermissions.py): `ManageUsersPage.enable_all_permissions` per role).
 
@@ -379,7 +382,13 @@ Dcp and Admin exercise the existing `data_submission:admin_submit` handler; Subm
 | TC14 | Submitter | 14 | 9 | 5 | Admin | `CRDC_PBAC`, `CRDC_Regression` |
 | TC15 | User | 26 | 12 | 14 | Admin | `CRDC_PBAC`, `CRDC_Regression` |
 
-Standalone `pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions` leaves Fedlead, Dcp, Submitter, and User optional boxes **unchecked** (TC13 restores Admin only). Run **EnableAllPermissions** before positives or smoke. Full `pytest -m CRDC_PBAC` still ends with Master EnableAll so optional boxes are checked again. None of these are in Katalon smoke. Filename order is TC11–TC15; Katalon `CRDC_PBAC.ts` uses TC11, TC15, TC14, TC13, TC12 — do not reorder pytest unless a full-suite leftover fails.
+Standalone `pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions` leaves Fedlead, Dcp, Submitter, and User optional boxes **unchecked** (TC13 restores Admin only). Run **EnableAllPermissions** before positives or smoke. Full `pytest -m CRDC_PBAC` still ends with Master EnableAll so optional boxes are checked again. None of these are in Katalon smoke. Filename order is TC11–TC15 then TC16–TC17; Katalon `CRDC_PBAC.ts` uses TC11, TC15, TC14, TC13, TC12 — do not reorder pytest unless a full-suite leftover fails.
+
+**PBAC manage-scope TC16–TC17** (`tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py`, `test_TC17_CRDC-PbacManageScope-Fedlead.py`): skip when `MongoUri` / `MongoDatabase` are empty so the rest of PBAC still runs. TC16: Admin positive, then Studies (Status=All) / Programs / Institutions / Users `table_total()` vs `Mongo.count` (`approvedStudies`, `organization` Active, `institutions` Active, `users`). TC17: Admin sets Fedlead positive, `switch_user("Fedlead")`, Users vs `users` `{role: "Federal Lead"}`. Markers `CRDC_PBAC`, `CRDC_Regression`.
+
+**CRDCDH-502** (`tests/Pbac/CRDCDH-502/test_TC01_CRDCDH-502_AssignDataCommonsPersonnel.py`): Admin, Manage Users, **never Save**. Edit Dcp — Data Commons present, enabled, required asterisk, ≥ 2 options, Escape, Cancel. Edit Submitter — Role User / Submitter / Federal Lead / Admin keeps Data Commons hidden; Role Data Commons Personnel shows it; Cancel.
+
+**CRDCDH-2175** (`tests/Pbac/CRDCDH-2175/test_TC01_CRDCDH-2175_RequestAccessStudiesInstitution.py`): Submitter, Profile, **never Submit**. Request Access tooltip, dialog Studies/Institution required, Organization absent, empty Submit helpers, Studies ≥ 2 labels, Institutions ≥ 2 ascending, type-in unique name, Cancel. `-k TC01` also matches these files; use the path to run one case.
 
 The SR Submit handler's draft-save step follows CRDCDH-3948: after filling PI information, it sets a unique PI address, verifies Save is enabled, saves, and verifies status changes from NEW to IN PROGRESS before returning to the list. This makes a real edit even when the role's PI information is prefilled.
 
@@ -391,13 +400,17 @@ Run selections containing PBAC **serially**, including Smoke and Regression; do 
 
 **TC01 data submission headers** (`tests/DataSubmissions/GC/CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py`) is Submitter. Markers `CRDC_Smoke` and `CRDC_DSFlow`. After create, `read_summary_header()` on the detail page and test asserts (plus collaborators / submission name tooltips). No upload or Validation Results.
 
-**Upload CLI cases** (`CRDCDH-1405 TC101` in smoke, `CRDCDH-697 TC13` in `CRDC_DataFileUpload`): the test creates a submission, then `upload_files_via_cli(hub, tc_name, "datafile")` (reads the submission id from the page URL, as Katalon does) (`pages/cli_uploader.py`) runs the vendored upload CLI in `tools/crdc-datahub-cli-uploader/`, the same job as Katalon's `CliUploader.uploadFilesViaCli`. It reads the data files straight from `InputFiles/CRDC/MetadataData/<tc>/DataFiles`, copies only the manifest folder's `.tsv`/`.txt` files to the test's temp folder (the CLI writes `<manifest>-final.tsv` there, so `InputFiles` stays clean), and checks the CLI output. A case that expects the CLI to reject files passes `expect_validation_errors=True` and then calls `verify_cli_error_messages(upload, tc_name)` (`utils/cli_verifications.py`), which compares the CLI's upload report errors per file with `<tc>/expected/*.tsv`. Needs `SubmitterApiToken` in your yaml (the test fails, not skips, without it), Python 3.13 or newer, and network access: each run does `pip install -r tools/crdc-datahub-cli-uploader/requirements.txt` first, as Katalon does. `CRDC_CLI_RETRIES`, `CRDC_CLI_OVERWRITE` and `CRDC_CLI_DRYRUN` are optional yaml keys.
+**Data View (DSFlow Wave 3)** — run `pytest tests/DataSubmissions/GC -m CRDC_DSFlow -k 'TC15 or TC14 or TC18'` serially as Submitter. TC15 checks export controls on an empty submission, without downloading. TC14 checks Delete tooltips without deleting. TC18 deletes the uploaded data files in its own new submission and verifies the node is empty or gone. TC14 and TC18 share `InputFiles/CRDC/MetadataData/CRDCDH-699_TC18/DataFiles/` and require Python 3.13+ and `SubmitterApiToken` for the selected profile.
+
+**Upload CLI cases** (`CRDCDH-1405 TC101` in smoke, `CRDC_DataFileUpload` CLI cases: [suite-catalog.md](suite-catalog.md)): the test creates a submission, then `upload_files_via_cli(hub, tc_name, "datafile")` (reads the submission id from the page URL, as Katalon does) (`pages/cli_uploader.py`) runs the vendored upload CLI in `tools/crdc-datahub-cli-uploader/`, the same job as Katalon's `CliUploader.uploadFilesViaCli`. It reads the data files straight from `InputFiles/CRDC/MetadataData/<tc>/DataFiles`, copies only the manifest folder's `.tsv`/`.txt` files to the test's temp folder (the CLI writes `<manifest>-final.tsv` there, so `InputFiles` stays clean), and checks the CLI output. A case that expects the CLI to reject files passes `expect_validation_errors=True` and then calls `verify_cli_error_messages(upload, tc_name)` (`utils/cli_verifications.py`), which compares the CLI's upload report errors per file with `<tc>/expected/*.tsv`. Needs `SubmitterApiToken` in your yaml (the test fails, not skips, without it), Python 3.13 or newer, and network access: each run does `pip install -r tools/crdc-datahub-cli-uploader/requirements.txt` first, as Katalon does. `CRDC_CLI_RETRIES`, `CRDC_CLI_OVERWRITE` and `CRDC_CLI_DRYRUN` are optional yaml keys.
 
 **Data validation** cases (one `TC*.tsv` per case, a Steps table plus `# role` / `# enabled` settings lines, under `tests/DataValidation/`; `.xlsx` workbooks also load): collected when `excel_ds_validation.enabled` is true (default in profile examples). See [excel-ds-validation.md](excel-ds-validation.md). After validate, **699 / ICDC / CTDC** cases run `verify_error_details` then `verify_validation_results` (686-Partial is table-only). The marker is still named `CRDC_DataValidation_Excel`. DS create uses 25-char `auto-test_yyyyMMdd_HHxxxx` names (Hub max length; hex in the time segment for parallel `-n 4`). Run all: `pytest tests/DataValidation -m CRDC_DataValidation_Excel`; one case: add `-k TC08`. GC metadata VR (e.g. TC08 invalid integer) lives here only—not under `tests/DataSubmissions/`.
 
 ---
 
 ## Environments (Dev / QA / QA2)
+
+Yaml holds **accounts and URLs**. It does not create Hub studies, programs, or users. After a DB wipe or a new empty env, follow **[environment-seed-checklist.md](environment-seed-checklist.md)** before expecting Smoke / DSFlow / PBAC to pass.
 
 One gitignored YAML file per Hub environment, same idea as a Katalon profile:
 
@@ -466,7 +479,7 @@ On Windows (PowerShell): `.venv\Scripts\Activate.ps1` instead of `source .venv/b
 cp config/qa.yaml.example config/qa.yaml
 ```
 
-Open `config/qa.yaml` and fill Email / Password / Secret for every role you need. Copy from the matching Katalon profile (`CRDC_QA` for qa). Blank roles are **skipped**, not failed. Also copy `SubmitterApiToken` from the Katalon profile if you run the upload CLI cases (smoke includes one); that case fails when it is empty.
+Open `config/qa.yaml` and fill Email / Password / Secret for every role you need. Copy from the matching Katalon profile (`CRDC_QA` for qa). Blank roles are **skipped**, not failed. Also copy `SubmitterApiToken` from the Katalon profile if you run the upload CLI cases (smoke includes one); that case fails when it is empty. For Auxiliary TC11, copy `G_MongoUri` / `G_MongoDatabase` into `MongoUri` / `MongoDatabase` (DocumentDB needs VPN/allowlist). TC11 **skips** when they are empty.
 
 For QA2 or Dev:
 
@@ -484,21 +497,37 @@ pytest tests/unit -m unit
 
 All of these should pass on a fresh clone, even before you fill `qa.yaml`.
 
-Optional lint (not required to run tests, does not run on `git commit`): `pip install -e ".[dev]"` then `ruff check src tests` and `mypy src/crdc_pw`.
+Optional lint (not required to run tests, does not run on `git commit`): `pip install -e ".[dev]"` then `ruff check src tests` and `mypy src/crdc_pw`. Optional local UI: `pip install -e ".[ui]"` then `python launcher.py`.
 
 ---
 
 ## Run tests
 
-Always activate the venv first (`source .venv/bin/activate`).
+Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists: [suite-catalog.md](suite-catalog.md).
+
+### Local test-runner UI
+
+Same idea as the STS / Datacomns runners: pick **Dev / QA / QA2** and a suite, watch the log in the browser. The **Test** dropdown defaults to All (the whole suite); pick a case to run one collected node. Smoke, PBAC, Data Submissions (DSFlow), and **Serial (remainder)** run EnableAll first (Smoke, DSFlow, and Serial also restore after) when Test is All. PBAC, Smoke, and Serial stay serial. **Parallel (xdist)** runs `CRDC_Parallel` with `-n 4` when Test is All. Windows does not need Git Bash.
+
+```bash
+pip install -e ".[ui]"
+python launcher.py
+```
+
+Or double-click `launcher.command` (macOS) / `launcher.bat` (Windows). Live suites need `config/<profile>.yaml` (copy the `.example` and fill it); Unit can run from the example fallback. The UI does not print that file. Tick **Headed** to watch Chromium (`--headed`); it does nothing for Unit. Closing the launcher stops an in-progress pytest run so shared Hub accounts are not left mid-test.
+
+### Command line
+
+Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists: [suite-catalog.md](suite-catalog.md).
 
 | What | Command |
 |---|---|
 | Unit (no browser) | `pytest tests/unit -m unit` |
 | Katalon Auxiliary suite | `pytest -m CRDC_Auxiliary` |
 | Katalon Smoke (all 20 linked cases; includes PBAC TC09 and the CLI case) | `pytest -m CRDC_Smoke` — serial |
-| Smoke excluding PBAC, four workers (cookies warm) | `pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4` |
-| Katalon PBAC suite (TC01–TC15 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
+| Parallel (PW-only; isolation-safe Hub cases, cookies warm) | `pytest -m CRDC_Parallel -n 4 --dist loadfile` — not `ci/run_suite.sh` |
+| Serial remainder (everything live not on Parallel) | `pytest -m 'not unit and not CRDC_Parallel'` — serial; EnableAll wrap |
+| Katalon PBAC suite (TC01–TC17 + 502 + 2175 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
 | Same, watch the browser | `pytest -m CRDC_Auxiliary --headed` |
 | TC18 one role | `pytest -m CRDC_Auxiliary -k Admin` |
 | TC08 Manage Studies list only | `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py` |
@@ -506,16 +535,18 @@ Always activate the venv first (`source .venv/bin/activate`).
 | PBAC defaults TC01–TC05 (no EnableAll restore) | `pytest tests/Pbac -m CRDC_PBAC -k DefaultPermissions` |
 | PBAC positives TC06–TC10 (no EnableAll restore) | `pytest tests/Pbac -m CRDC_PBAC -k 'CheckedPermissions and not UncheckedPermissions'` — serial |
 | PBAC negatives TC11–TC15 (Admin restore in TC13 only) | `pytest tests/Pbac -m CRDC_PBAC -k UncheckedPermissions` — serial; EnableAll after |
-| TC01 PBAC Fedlead only | `pytest tests/Pbac -m CRDC_PBAC -k TC01` |
+| TC01 PBAC Fedlead only | `pytest tests/Pbac/test_TC01_CRDC-PbacDefaultPermissions-Fedlead.py -m CRDC_PBAC` |
 | PBAC TC06 Fedlead functional only | `pytest tests/Pbac/test_TC06_CRDC-PbacCheckedPermissions-Fedlead.py -m CRDC_PBAC` |
 | PBAC TC13 Admin unchecked (Master) | `pytest tests/Pbac/test_TC13_CRDC-PbacUncheckedPermissions-Admin.py -m CRDC_PBAC` |
+| PBAC TC16/TC17 manage-scope vs DocumentDB | `pytest tests/Pbac/test_TC16_CRDC-PbacManageScope-Admin.py tests/Pbac/test_TC17_CRDC-PbacManageScope-Fedlead.py` |
+| PBAC CRDCDH-502 / 2175 | `pytest tests/Pbac/CRDCDH-502 tests/Pbac/CRDCDH-2175` |
 | EnableAllPermissions only (Master) | `pytest tests/SuiteSetup/test_EnableAllPermissions.py` |
 | Katalon Data Validation suite | `pytest -m CRDC_DataValidation` |
 | TC08 invalid integer (GC metadata VR) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
 | TC01 DS summary headers (CRDCDH-697) | `pytest -m CRDC_Smoke -k VerifyDataSubmissionHeaders` |
 | **All DS validation cases** | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` |
 | **One DS validation case** (e.g. TC08) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
-| CRDCDH-4006 Release Notes | `pytest -m CRDC_Auxiliary -k 4006` |
+| Auxiliary CRDCDH-3913 / 4006 / 4027 | `pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027` |
 | CRDCDH-3948 SR TC01–TC04 | `pytest -m CRDC_SubmissionRequests -k 3948` |
 | CRDCDH-3948 TC03 only (4007 return-to-user modal) | `pytest -m CRDC_SubmissionRequests -k TC03_3948` — needs FE **CRDCDH-4010** on the Hub env |
 | CRDCDH-3952 Section D date tooltips | `pytest -m CRDC_SubmissionRequests -k 3952` |
@@ -530,7 +561,8 @@ Useful pytest extras:
 
 ```bash
 pytest -m CRDC_Auxiliary --headed --slowmo 300   # slow the UI down to watch
-pytest -m 'CRDC_Smoke and not CRDC_PBAC' -n 4         # parallel; exclude shared PBAC permissions
+pytest -m CRDC_Parallel -n 4 --dist loadfile         # isolation-safe Hub cases only
+pytest -m 'not unit and not CRDC_Parallel'           # serial remainder (PBAC, leftover DS, Excel)
 pytest tests/unit -m unit -q                         # quieter (leave -n off)
 ```
 
@@ -554,7 +586,7 @@ auth/<profile>/<Role>.json
 
 Example: `auth/qa/Admin.json`. That folder is gitignored.
 
-The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, OTP runs once and overwrites the file. Tests do not re-check the header on every case.
+The next run’s first worker for that role opens Hub and checks the header. If the Hub session (`connect.sid`) is still valid, OTP is skipped and later tests only load the json. If it expired, one retry OTPs and overwrites the file. Tests do not re-check the header on every case. Parallel is opt-in on `CRDC_Parallel` only (`pytest -m CRDC_Parallel -n 4 --dist loadfile`). Do not pass `-n` on Smoke, PBAC, or Regression.
 
 If login looks “stuck” on an old user or a bad cookie:
 
@@ -587,8 +619,8 @@ CI is **GitHub Actions**, not Jenkins. The workflow is `workflow_dispatch` only 
 
 Because `qa.yaml` is gitignored, a checkout does **not** contain passwords.
 
-- **Unit job:** uses `*.yaml.example` (URLs only). No secrets needed.
-- **Smoke job:** run the workflow by hand and tick `run_smoke`. GitHub Environments named `dev` / `qa` / `qa2` hold the same Katalon secret names (plus `SubmitterApiToken` for the upload CLI). A step runs `python ci/write_profile_yaml.py` to write `config/<profile>.yaml` on the runner, then `bash ci/run_suite.sh CRDC_Smoke` runs EnableAllPermissions (checked, so a skipped setup stops the run), the suite, and a restore, serially with `--tracing=off`, and the job uploads the reports (no traces). `ci/run_suite.sh` is also the command another pipeline should call; see "Running from another pipeline" in `ci/README.md`.
+- **Unit job:** always runs (ruff, mypy, unit tests). Uses `*.yaml.example` (URLs only). No secrets needed.
+- **Smoke job:** run the workflow by hand, tick `run_smoke`, and pick a profile. GitHub Environments named `dev` / `qa` / `qa2` hold the same Katalon secret names (plus `SubmitterApiToken` for the upload CLI). A step runs `python ci/write_profile_yaml.py` to write `config/<profile>.yaml` on the runner, then `bash ci/run_suite.sh CRDC_Smoke` runs EnableAllPermissions (checked, so a skipped setup stops the run), the suite, and a restore, serially with `--tracing=off`, and the job uploads the reports (no traces). `ci/run_suite.sh` is also the command another pipeline should call; see "Running from another pipeline" in `ci/README.md`. Checkout never contains the gitignored yaml files.
 
 Details: [ci/README.md](../ci/README.md).
 
@@ -625,6 +657,7 @@ The `*.yaml.example` files **are** committed (no secrets).
 | Topic | Place |
 |---|---|
 | This onboarding | `docs/onboarding.md` |
+| Port plans (Katalon gap list, SDM 4027) | [dev/](dev/) |
 | Short project README | `README.md` |
 | CI / GitHub secrets | `ci/README.md` |
 | Migration plan (phases, what to port vs drop) | `ai/crdc/Playwright-Migration-Plan.md` in the sibling `ai` tree |
