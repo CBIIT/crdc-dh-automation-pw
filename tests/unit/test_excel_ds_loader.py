@@ -34,9 +34,30 @@ CANONICAL_VR_SEQUENCE_WITH_ERROR_DETAILS = (
     "verify_validation_results",
 )
 
+CTDC_TC101_PINNED_SEQUENCE = (
+    "open_data_submissions",
+    "create_data_submission",
+    "switch_user",
+    "open_created_data_submission",
+    "change_data_model_version",
+    "switch_user",
+    "open_created_data_submission",
+    "upload_metadata_folder",
+    "click_validate",
+    "verify_error_details",
+    "verify_validation_results",
+)
+
+_CTDC_TC101_STEM = "TC101_CRDCDH-699_VerifyValidationResultsLongFormErrorsCTDC"
+
 
 def _expected_step_sequence(path: Path, normalized: list[str]) -> tuple[str, ...]:
-    """686-Partial stays 5-step; 699/ICDC/CTDC Excel cases use error-details step."""
+    """686-Partial stays 5-step; 699/ICDC/CTDC Excel cases use error-details step.
+
+    CTDC TC101 pins ingest to 4.10.0 (Dcp update) before upload.
+    """
+    if path.stem == _CTDC_TC101_STEM:
+        return CTDC_TC101_PINNED_SEQUENCE
     if "686-Partial" in path.as_posix():
         return CANONICAL_VR_SEQUENCE
     if "verify_error_details" in normalized:
@@ -91,9 +112,19 @@ def _validate_case_workbook(path: Path) -> None:
         if action not in KNOWN_ACTIONS:
             pytest.fail(f"{loc}: unknown action; use one of: {', '.join(KNOWN_ACTIONS)}")
 
-        if action in ("open_data_submissions", "click_validate"):
+        if action in ("open_data_submissions", "open_created_data_submission", "click_validate"):
             if params or model:
                 pytest.fail(f"{loc}: Params and Model must be empty")
+        elif action == "switch_user":
+            if model:
+                pytest.fail(f"{loc}: Model must be empty")
+            if not params:
+                pytest.fail(f"{loc}: Params must be the Hub role (e.g. Dcp)")
+        elif action == "change_data_model_version":
+            if model:
+                pytest.fail(f"{loc}: Model must be empty")
+            if not params:
+                pytest.fail(f"{loc}: Params must be the model version (e.g. 4.10.0)")
         elif action == "create_data_submission":
             if model:
                 pytest.fail(f"{loc}: Model must be empty (use Params with four pipe-separated values)")
@@ -394,6 +425,99 @@ def test_run_testcase_excel_dispatches_steps(tmp_path: Path) -> None:
     assert ("upload", "TC08") in calls
     assert ("validate",) in calls
     assert calls[-1] == ("verify", "TC08", "GC")
+
+
+@pytest.mark.unit
+def test_run_testcase_excel_dispatches_ctdc_pin_steps(tmp_path: Path) -> None:
+    """Guards switch_user / reopen / change_data_model_version dispatch for CTDC TC101 pin."""
+    path = tmp_path / "TC101_pin.xlsx"
+    _write_minimal_excel_case(
+        path,
+        role="Submitter",
+        input_root="InputFiles/CRDC/MetadataData/CRDCDH-699_TC101",
+        steps=[
+            ("open_data_submissions", "", ""),
+            (
+                "create_data_submission",
+                "New|metadata only|CTDC|autoQA - AutomationQA_Study",
+                "",
+            ),
+            ("switch_user", "Dcp", ""),
+            ("open_created_data_submission", "", ""),
+            ("change_data_model_version", "4.10.0", ""),
+            ("switch_user", "Submitter", ""),
+            ("open_created_data_submission", "", ""),
+            ("upload_metadata_folder", "CRDCDH-699_TC101", ""),
+            ("click_validate", "", ""),
+            ("verify_error_details", "CRDCDH-699_TC101", "CTDC"),
+            ("verify_validation_results", "CRDCDH-699_TC101", "CTDC"),
+        ],
+    )
+    calls: list[tuple[str, ...]] = []
+
+    class StubList:
+        def open(self) -> None:
+            calls.append(("open",))
+
+        def create_data_submission(self, a: str, b: str, c: str, d: str) -> str:
+            calls.append(("create", a, b, c, d))
+            return "auto-test_pin"
+
+        def open_created_submission(self, name: str) -> None:
+            calls.append(("reopen", name))
+
+    class StubDetail:
+        def change_data_model_version(self, version: str) -> None:
+            calls.append(("pin", version))
+
+        def upload_folder(self, folder: str) -> None:
+            calls.append(("upload", folder))
+
+        def click_validate(self) -> None:
+            calls.append(("validate",))
+
+        def verify_error_details_for_submitted_id_for_tc(self, tc: str, *, model: str) -> None:
+            calls.append(("error_details", tc, model))
+
+        def verify_validation_results_vs_expected_for_tc(self, tc: str, *, model: str) -> None:
+            calls.append(("verify", tc, model))
+
+    class StubHub:
+        page = object()
+        locators = object()
+
+    import crdc_pw.utils.excel_ds_test_runner.step_runner as sr
+
+    orig_list = sr.DataSubmissionsListPage
+    orig_detail = sr.DataSubmissionDetailPage
+    orig_switch = sr.switch_user
+    list_inst = StubList()
+    detail_inst = StubDetail()
+    sr.DataSubmissionsListPage = lambda *a, **k: list_inst  # type: ignore[misc, assignment]
+    sr.DataSubmissionDetailPage = lambda *a, **k: detail_inst  # type: ignore[misc, assignment]
+    sr.switch_user = lambda hub, role: calls.append(("switch", role))  # type: ignore[misc, assignment]
+    try:
+        run_testcase_excel(StubHub(), path)  # type: ignore[arg-type]
+    finally:
+        sr.DataSubmissionsListPage = orig_list
+        sr.DataSubmissionDetailPage = orig_detail
+        sr.switch_user = orig_switch
+
+    assert calls == [
+        ("open",),
+        ("create", "New", "metadata only", "CTDC", "autoQA - AutomationQA_Study"),
+        ("switch", "Dcp"),
+        ("open",),
+        ("reopen", "auto-test_pin"),
+        ("pin", "4.10.0"),
+        ("switch", "Submitter"),
+        ("open",),
+        ("reopen", "auto-test_pin"),
+        ("upload", "CRDCDH-699_TC101"),
+        ("validate",),
+        ("error_details", "CRDCDH-699_TC101", "CTDC"),
+        ("verify", "CRDCDH-699_TC101", "CTDC"),
+    ]
 
 
 @pytest.mark.unit
