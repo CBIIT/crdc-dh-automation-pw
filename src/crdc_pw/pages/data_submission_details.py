@@ -77,6 +77,11 @@ def normalize_summary_header_value(value: str | None) -> str:
 
 CHOOSE_FILES = "CRDC/DataSubmissions/ChooseFiles-Btn"
 UPLOAD_MODEL_VERSION = "CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/ModelVersion-Lbl"
+UPDATE_SUBMISSION_BTN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Update-Btn"
+UPDATE_SUBMISSION_DIALOG = "CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog"
+UPDATE_VERSION_DDN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Version-Ddn"
+UPDATE_VERSION_OPTION = "CRDC/AILocators/DataSubmissions/UpdateDialog/Version-Option"
+UPDATE_SAVE_BTN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Save-Btn"
 UPLOAD = "CRDC/DataSubmissions/Upload-Btn"
 UPLOADING = "CRDC/DataSubmissions/Validation/Uploading-Text"
 VALIDATE = "CRDC/DataSubmissions/Validate-Btn"
@@ -582,6 +587,31 @@ class DataSubmissionDetailPage(BasePage):
         except Exception as exc:
             log.info("latest Metadata batch status unread: %s", exc)
         return ""
+
+    def change_data_model_version(self, version: str) -> None:
+        """DCP/Admin Update Data Submission: set Data Model Version and wait for the Upload Metadata line.
+
+        Hub prefixes the menu label with v when the stored version has no v. Ingest uses this pin.
+        """
+        trimmed = (version or "").strip()
+        if not trimmed:
+            raise ValueError("change_data_model_version: version is required")
+        option_label = trimmed if trimmed.lower().startswith("v") else f"v{trimmed}"
+        log.info("change_data_model_version: pinning Data Model Version to %s", option_label)
+        self._loc(UPDATE_SUBMISSION_BTN).first.click()
+        dialog = self._loc(UPDATE_SUBMISSION_DIALOG).first
+        expect(dialog).to_be_visible()
+        self._select_dropdown(
+            self._loc(UPDATE_VERSION_DDN),
+            self._loc(UPDATE_VERSION_OPTION, version=option_label),
+        )
+        self._loc(UPDATE_SAVE_BTN).click()
+        expect(dialog).to_be_hidden()
+        expect(self.upload_model_version).to_contain_text(trimmed)
+        log.info(
+            "change_data_model_version: Upload Metadata line is %r",
+            self.upload_model_version.inner_text(),
+        )
 
     def click_validate(self) -> None:
         """Click Validate and wait until it is enabled again (validation finished).

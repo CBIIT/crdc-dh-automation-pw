@@ -4,6 +4,11 @@ Input Excel	Action	Params	Model
 InputFiles/CRDC/MetadataData/CRDCDH-699_TC101			
 	open_data_submissions		
 	create_data_submission	New|metadata only|CTDC|autoQA - AutomationQA_Study	
+	switch_user	Dcp	
+	open_created_data_submission		
+	change_data_model_version	4.10.0	
+	switch_user	Submitter	
+	open_created_data_submission		
 	upload_metadata_folder	CRDCDH-699_TC101	
 	click_validate		
 	verify_error_details	CRDCDH-699_TC101	CTDC
