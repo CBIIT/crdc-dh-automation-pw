@@ -194,9 +194,9 @@ def _header_index(names: list[str], wanted: str) -> int:
 class DataSubmissionDetailPage(BasePage):
     """Open submission: metadata upload, Validate, Validation Results, Data View."""
 
-    # After click, wait for Validate to enable again. Katalon clickValidateButton uses 60s;
-    # ingest is already done (upload_folder 180s). Smoke validates finish in ~10-12s.
-    VALIDATE_MS = 60_000
+    # After click, wait for Validate to enable again. Katalon clickValidateButton uses 5 minutes
+    # because CTDC validation can take a few minutes. Ingest is already done (upload_folder 180s).
+    VALIDATE_MS = 300_000
 
     @property
     def upload_model_version(self) -> Locator:
@@ -549,7 +549,7 @@ class DataSubmissionDetailPage(BasePage):
 
         upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
         stops here so a dead ingest does not sit on Validate. After Uploaded, Validate
-        enables in seconds; after click, wait VALIDATE_MS (60s).
+        enables in seconds; after click, wait VALIDATE_MS (5 minutes).
         """
         batch_status = self._latest_metadata_batch_status()
         log.info("click_validate: latest Metadata batch status=%r", batch_status)
@@ -560,7 +560,7 @@ class DataSubmissionDetailPage(BasePage):
         btn = self._loc(VALIDATE)
         expect(btn).to_be_enabled(timeout=30_000)
         btn.click()
-        log.info("Waiting for Validation to finish - waiting up to 60 seconds")
+        log.info("Waiting for Validation to finish - waiting up to 5 minutes")
         expect(btn).to_be_disabled(timeout=self.DEFAULT_MS)
         expect(btn).to_be_enabled(timeout=self.VALIDATE_MS)
         log.info("Validation finished; Validate is enabled again")
