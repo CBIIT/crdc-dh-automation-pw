@@ -1,0 +1,4 @@
+type	study.study_id	consent_group_id	consent_group_name	consent_group_number
+consent_group	st_id1	consent_1	gp name1	10
+consent_group	st_id1	consent_3	gp name3	2
+consent_group	st_id1	consent_4	gp name4	23
