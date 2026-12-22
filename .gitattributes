@@ -1,2 +1,5 @@
 # Case files are tab separated text; keep them diffable and never rewrite line endings.
 tests/DataValidation/**/*.tsv text eol=lf
+
+# TC14/TC18 upload bytes must match the file sizes and MD5s in manifest.tsv.
+InputFiles/CRDC/MetadataData/CRDCDH-699_TC18/DataFiles/demo* -text

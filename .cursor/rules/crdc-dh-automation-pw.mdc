@@ -47,6 +47,8 @@ fixture hub  →  test (scenario + oracles)  →  page object  →  YAML locator
 
 `CRDC_PROFILE=dev|qa|qa2` selects the yaml (default `qa`).
 
+**SR Fed Lead return:** `SubmissionRequestFormPage.inquire_submission_request` is CRDCDH-4007 confirm-only (“Return request to user” modal + AC copy); no review comment.
+
 ## Suite markers (1:1 with Katalon)
 
 `pytestmark` is the Katalon suite list, not a guess from the folder or a sibling test.

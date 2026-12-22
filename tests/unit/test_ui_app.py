@@ -145,6 +145,12 @@ def test_build_cmd_dsflow_all_uses_enableall_wrap() -> None:
     assert cmd[-2].endswith("run_hub_suite.py")
 
 
+def test_build_cmd_ctdc_all_uses_enableall_wrap() -> None:
+    cmd = ui_app._build_cmd("ctdc", False)
+    assert cmd[-1] == "CRDC_CTDCSuite"
+    assert cmd[-2].endswith("run_hub_suite.py")
+
+
 def test_build_cmd_dsflow_nodeid_skips_wrap() -> None:
     cmd = ui_app._build_cmd("dsflow", True, _NODE)
     assert "run_hub_suite.py" not in " ".join(cmd)

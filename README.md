@@ -2,7 +2,7 @@
 
 Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserving port of [`crdc-dh-automation`](../crdc-dh-automation) (Katalon / Selenium / Groovy), moved suite by suite. A Katalon suite is retired only after its Playwright version matches it on the same profile.
 
-**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). Port plans and Katalon gap list: [docs/dev/](docs/dev/). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
+**New to the team?** Start at **[docs/onboarding.md](docs/onboarding.md)** (setup, how a test is wired, how to run, saved sessions, CI). **Which tests sit in which suite:** [docs/suite-catalog.md](docs/suite-catalog.md). After a Hub DB wipe, reseed studies / programs / users with [docs/environment-seed-checklist.md](docs/environment-seed-checklist.md). Port plans and Katalon gap list: [docs/dev/](docs/dev/). Background and phases: [`ai/crdc/Playwright-Migration-Plan.md`](../../ai/crdc/Playwright-Migration-Plan.md).
 
 ## What is ported
 
@@ -11,9 +11,10 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 | Smoke | `CRDC_Smoke` | spread across the folders below | All 20 cases linked in Katalon `CRDC_Smoke.ts` are ported and audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | `tests/AuxiliaryTests/` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
 | PBAC | `CRDC_PBAC` | `tests/Pbac/`, `tests/SuiteSetup/` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502 Assign DCP, CRDCDH-2175 Request Access, then EnableAll |
-| Data Submissions (DSFlow) | `CRDC_DSFlow` | `tests/DataSubmissions/GC/` | 10 of 15 Katalon `CRDC_DSFlow` cases (headers, DCP after submitted metadata and data files, cross-validation including TC24/TC26/TC40/TC27, history, Data Explorer metadata). Remainder: [docs/dev/dsflow-port.md](docs/dev/dsflow-port.md) |
+| Data Submissions (DSFlow) | `CRDC_DSFlow` | `tests/DataSubmissions/GC/` | 13 of 15 Katalon cases collected, including Data View export controls, Delete tooltips and data file deletion. [Port status](docs/dev/katalon-suite-port-status.md): TC202 and TC23 remain. |
 | Data File Upload | `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 15 on the marker (Katalon DFU plus zip/unicode CLI). Dual-run vs Katalon still required before retiring the Katalon suite |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |
+| CTDC | `CRDC_CTDCSuite` | `tests/DataValidation/CTDC/` | Partial: 699 TC101, TC103, and PW-only TC104. Remaining Katalon CTDC cases not ported |
 | Submission Requests | `CRDC_SubmissionRequests` | `tests/SubmissionRequest/` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
 **Not ported yet:** notification emails, GraphQL/API cases, the remaining DSFlow cases, and the remaining Submission Request cases. Run `pytest --collect-only -q -m <marker>` to see exactly what a marker selects.
@@ -74,7 +75,7 @@ pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08
 - Upload CLI (CRDCDH-1405 TC101): `SubmitterApiToken` in the yaml and Python 3.13+ (fails, not skips, without the token).
 - Auxiliary TC11 and PBAC TC16/TC17: skip when `MongoUri` / `MongoDatabase` are empty.
 - Data File Upload TC100 / TC102: fail when `MongoUri` / `MongoDatabase` are empty (Katalon parity).
-- Data Explorer TC201: needs the `automation_CompletedStudy` study seeded on the environment.
+- Data Explorer TC201: needs the `automation_CompletedStudy` study seeded on the environment. Full Hub reseed (studies, programs, users) after a DB wipe: [docs/environment-seed-checklist.md](docs/environment-seed-checklist.md).
 
 Each run writes `reports/report-YYYYMMDD-HHMMSS.html`. Failed live tests attach a screenshot and a Hub-tab trace under `test-results/`. More commands, traces, and `--headed`: [docs/onboarding.md](docs/onboarding.md#run-tests).
 
@@ -94,7 +95,7 @@ tests/DataSubmissions/   # DS flow cases by ticket folder (GC/CRDCDH-####/)
 tests/DataValidation/    # TSV-defined metadata validation cases (GC|ICDC|CTDC/<ticket>/TC*.tsv)
 tests/SubmissionRequest/ # SR form and list cases by ticket folder
 InputFiles/CRDC/ # PBACPermissions.xlsx, MetadataData/<case>/ upload + expected TSVs
-docs/            # onboarding, suite catalog, Excel DS; port plans in docs/dev/
+docs/            # onboarding, suite catalog, env seed, Excel DS; port plans in docs/dev/
 ui/              # local Flask test-runner (python launcher.py)
 launcher.py      # opens the UI in a browser (also launcher.command / launcher.bat)
 tools/           # crdc-datahub-cli-uploader (used by the CLI case)

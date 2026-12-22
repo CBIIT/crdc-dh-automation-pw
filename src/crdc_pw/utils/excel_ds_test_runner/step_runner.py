@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from crdc_pw.auth import switch_user
 from crdc_pw.hub import Hub
 from crdc_pw.pages.data_submission_details import DataSubmissionDetailPage
 from crdc_pw.pages.data_submissions_list import DataSubmissionsListPage
@@ -15,6 +16,9 @@ log = logging.getLogger("crdc_pw.utils.excel_ds_test_runner")
 KNOWN_ACTIONS = (
     "open_data_submissions",
     "create_data_submission",
+    "switch_user",
+    "open_created_data_submission",
+    "change_data_model_version",
     "upload_metadata_folder",
     "click_validate",
     "verify_error_details",
@@ -45,6 +49,7 @@ def run_testcase_excel(hub: Hub, excel_path: Path) -> None:
 
     ds: DataSubmissionsListPage | None = None
     detail: DataSubmissionDetailPage | None = None
+    created_name: str | None = None
 
     for step in steps:
         action = _norm_action(step.action)
@@ -59,8 +64,38 @@ def run_testcase_excel(hub: Hub, excel_path: Path) -> None:
             )
             if ds is None:
                 ds = DataSubmissionsListPage(hub)
-            ds.create_data_submission(sub_type, data_type, model, study)
+            created_name = ds.create_data_submission(sub_type, data_type, model, study)
             detail = DataSubmissionDetailPage(hub)
+        elif action == "switch_user":
+            role = step.params.strip()
+            if not role:
+                raise ExcelLoadError("switch_user needs a role in Params", path=path, row=step.excel_row)
+            switch_user(hub, role)
+            ds = DataSubmissionsListPage(hub)
+            detail = DataSubmissionDetailPage(hub)
+        elif action == "open_created_data_submission":
+            if not created_name:
+                raise ExcelLoadError(
+                    "open_created_data_submission needs a prior create_data_submission",
+                    path=path,
+                    row=step.excel_row,
+                )
+            if ds is None:
+                ds = DataSubmissionsListPage(hub)
+            ds.open()
+            ds.open_created_submission(created_name)
+            detail = DataSubmissionDetailPage(hub)
+        elif action == "change_data_model_version":
+            version = step.params.strip()
+            if not version:
+                raise ExcelLoadError(
+                    "change_data_model_version needs a version in Params",
+                    path=path,
+                    row=step.excel_row,
+                )
+            if detail is None:
+                detail = DataSubmissionDetailPage(hub)
+            detail.change_data_model_version(version)
         elif action == "upload_metadata_folder":
             folder = step.params
             if not folder:

@@ -33,6 +33,7 @@ SUITE_KEYS = (
     "dsflow",
     "datafileupload",
     "dataval",
+    "ctdc",
     "parallel",
     "serial",
 )
@@ -48,6 +49,7 @@ SUITE_PYTEST_ARGS: dict[str, list[str]] = {
     "dsflow": ["-m", "CRDC_DSFlow"],
     "datafileupload": ["-m", "CRDC_DataFileUpload"],
     "dataval": ["tests/DataValidation", "-m", "CRDC_DataValidation_Excel"],
+    "ctdc": ["-m", "CRDC_CTDCSuite"],
     "parallel": ["-m", "CRDC_Parallel"],
     "serial": ["-m", SERIAL_MARKER],
 }
@@ -55,6 +57,7 @@ WRAP_MARKERS = {
     "smoke": "CRDC_Smoke",
     "pbac": "CRDC_PBAC",
     "dsflow": "CRDC_DSFlow",
+    "ctdc": "CRDC_CTDCSuite",
     "serial": SERIAL_MARKER,
 }
 _COLLECT_TIMEOUT_S = 120

@@ -2,7 +2,7 @@
 
 Inventory of **live Hub tests in this repo today**, grouped by pytest marker (same names as Katalon `Test Suites/CRDC_*.ts`). A case can sit in more than one suite (TC08 is Auxiliary **and** Smoke).
 
-Katalon suite-by-suite done vs remaining (planning): [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md).
+Katalon suite-by-suite done vs remaining (planning): [dev/katalon-suite-port-status.md](dev/katalon-suite-port-status.md). After a Hub DB wipe: [environment-seed-checklist.md](environment-seed-checklist.md).
 
 **Source of truth for counts:** `pytest --collect-only -q -m <marker>`. This file is a map; update it when you add or retire a case.
 
@@ -32,10 +32,11 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | yes (shared study; `-n` mixed VR) |
 | `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
 | `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
+| `CRDC_CTDCSuite` | `pytest -m CRDC_CTDCSuite` | **yes** (shared `autoQA` study; EnableAll wrap in `ci/run_suite.sh` / launcher) |
 
 One file: `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py`. One Excel case: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08`.
 
-Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_DebugSuite`.
+Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_DebugSuite`.
 
 ---
 
@@ -137,7 +138,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
+`tests/DataSubmissions/GC/`. DSFlow collects **13 of 15** Katalon cases. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -150,6 +151,9 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-675/test_TC11_CRDCDH-675_VerifyDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-697/test_TC13_CRDCDH-697_VerifyDataFileSizeAndMd5Mismatch.py` | DataFileUpload, Regression (CLI errors) |
 | `CRDCDH-1228/test_TC12_CRDCDH-1228_VerifyMetadataUploadViaCLI.py` | DataFileUpload, Regression |
+| `CRDCDH-1225/test_TC15_CRDCDH-1225_DownloadSubmittedDataFromDataView.py` | DSFlow, Regression, Parallel (export controls only) |
+| `CRDCDH-1804/test_TC14_CRDCDH-1804_VerifyDataViewDeleteRecordsTooltips.py` | DSFlow, Regression (records vs data files; no deletion) |
+| `CRDCDH-699/test_TC18_CRDCDH-699_VerifyDataFilesNodeDeletion.py` | DSFlow, Regression (CLI upload, delete all data files, verify empty or removed) |
 | `CRDCDH-1163/test_TC16_…DCPValidationAfterSubmissionSubmittedMetadata.py` | Smoke, DSFlow |
 | `CRDCDH-1163/test_TC17_…DCPValidationAfterSubmissionSubmittedDataFiles.py` | DSFlow, Regression |
 | `CRDCDH-1051/test_TC25_…VerifyDcpCrossValidation.py` | Smoke, DSFlow, DataValidation |
@@ -192,8 +196,8 @@ pytest -m CRDC_DataValidation
 | TC07–TC10, TC20 | `GC/CRDCDH-686-Partial/` |
 | TC04, TC05 | `GC/CRDCDH-699/` |
 | TC01 external URL | `GC/CRDCDH-2561/` (fails on study until [CRDCDH-4077](https://tracker.nci.nih.gov/browse/CRDCDH-4077); program URL still errors) |
-| TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**) |
-| TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` |
+| TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**, **CTDCSuite**) |
+| TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` (**CTDCSuite**) |
 | TC36 related property ICDC | `ICDC/CRDCDH-699-ICDC/` (**Smoke**) |
 | TC35, TC37 ICDC | `ICDC/CRDCDH-699-ICDC/` |
 
@@ -219,9 +223,28 @@ pytest -m CRDC_SubmissionRequests -k 3948
 
 ---
 
+## `CRDC_CTDCSuite`
+
+Partial port of Katalon `CRDC_CTDCSuite.ts` (12 cases). Excel 699 **TC101** (also Smoke) and **TC103**; PW-only **TC104** (CDE PV) is marked too. Not ported: 1405 batch/CLI, 697 CLI, 1382 Data View, 1051 TC38, 3839 TC03.
+
+```bash
+pytest -m CRDC_CTDCSuite
+bash ci/run_suite.sh CRDC_CTDCSuite
+```
+
+| Stem | Also on |
+|---|---|
+| TC101 long-form VR | Smoke, DataValidation_Excel |
+| TC103 consent-code VR | DataValidation_Excel |
+| TC104 CDE PV (`NO1`) | DataValidation_Excel (PW extra; not in Katalon `.ts`) |
+
+Serial (shared `autoQA` study). DCP pins ingest to 4.10.0 (TC103/TC104 DCP-first; TC101 Submitter → DCP pin → Submitter).
+
+---
+
 ## `CRDC_Regression`
 
-Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 1035 TC101, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107, 1394 TC24, 1051 TC26, 1390 TC40, 3138 TC27, 1163 TC17.
+Overlap only (no Regression-only files). Includes PBAC positives/negatives (not TC06), 887, 2864, 1035 TC101, 675 TC11, 697 TC13, 1228 TC12, 1405 TC101, both 1405 TC102, 1405 TC107, 1394 TC24, 1051 TC26, 1390 TC40, 3138 TC27, 1163 TC17, 1225 TC15, 1804 TC14 and 699 TC18.
 
 ```bash
 pytest -m CRDC_Regression
@@ -239,13 +262,15 @@ pytest -m CRDC_Parallel -n 4 --dist loadfile
 
 `--dist loadfile` keeps TC18’s six roles on one worker. Launcher suite **Parallel (xdist)** is the same command for All; one node from the dropdown stays serial (`-n 0`). Do not use `bash ci/run_suite.sh CRDC_Parallel` (that script forces `-n 0` plus EnableAll).
 
-**On the marker (first wave):** all 15 Data File Upload cases; New-only / read-only DS (697 TC01, 887 TC101, 1035 TC101, 2864 TC102, 3026 TC201); Aux TC02, TC05, TC08–TC12, TC13+TC14, TC15+TC16, TC18, 4006, 4027 SDM; SR 332 TC01, 3948 TC01–TC04, 3952 TC01.
+**On the marker:** all 15 Data File Upload cases; New-only / read-only DS (697 TC01, 887 TC101, 1035 TC101, 1225 TC15, 2864 TC102, 3026 TC201); Aux TC02, TC05, TC08–TC12, TC13+TC14, TC15+TC16, TC18, 4006, 4027 SDM; SR 332 TC01, 3948 TC01–TC04, 3952 TC01.
 
 **Not on the marker:** PBAC and EnableAll; Submit/Release/Complete (1163 TC16/TC17, 1394 TC24, 1051 TC25/TC26, 1390 TC40, 3138 TC27, 514 TC06); Excel VR; Aux TC03/TC04 and 3913 CSV totals. Those are the Serial remainder (no extra marker): leave them off `CRDC_Parallel`.
 
 ---
 
 ## Serial remainder
+
+DSFlow 1804 TC14 uses fixed participant IDs. DSFlow 699 TC18 stays serial until deletion with the shared CLI manifest is verified safe under concurrent uploads. This is separate from Auxiliary TC18 (six-role login).
 
 PW-only execution split, not a Katalon `.ts` and not a `CRDC_Serial` pytestmark. Live Hub cases that are not on `CRDC_Parallel`. Default for a new isolation-unsafe case: do nothing extra. Includes PBAC, so All uses the EnableAll wrap (`ci/run_suite.sh` is fine; it already forces `-n 0`).
 

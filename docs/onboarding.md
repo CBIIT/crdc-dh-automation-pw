@@ -39,8 +39,9 @@ The framework can:
 | Smoke | `CRDC_Smoke` | All 20 cases linked in Katalon `CRDC_Smoke.ts`, audited against Katalon |
 | Auxiliary | `CRDC_Auxiliary` | 13 of 13 runnable Katalon cases (TC15/TC16 and TC13/TC14 are combined create-then-edit), plus PW-only Release Notes (CRDCDH-4006), six-role login (TC18) and SDM (CRDCDH-4027). TC11 creates a Data Submission then queries DocumentDB (`submissions`); it skips when `MongoUri` is empty |
 | PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502, CRDCDH-2175, then EnableAllPermissions |
-| Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 10 cases under `tests/DataSubmissions/GC/`, including the upload CLI case (CRDCDH-1405) |
+| Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 13 of 15 DSFlow cases collected and 15 Data File Upload cases under `tests/DataSubmissions/GC/`. DSFlow TC14 and TC18 also use the upload CLI. |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
+| CTDC | `CRDC_CTDCSuite` | Partial: 699 TC101, TC103, PW-only TC104 (`pytest -m CRDC_CTDCSuite`) |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
 Not here yet: notification emails, GraphQL/API cases, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
@@ -322,7 +323,7 @@ The test never sees the XPath or the Katalon path. If a locator is wrong, the fa
 
 The fixture is how we signed in. Tests do not call `login_otp` again. They call `auth.switch_user(hub, role)` only when the *scenario* changes user (PBAC, SR TC03/TC04). Page objects take `hub` and read the live tab via `@property page`, so you do **not** rebuild them after `switch_user` unless you introduce a new screen type for that leg.
 
-**Submission Request two modules:** list (`SubmissionRequestsListPage`) and form (`SubmissionRequestFormPage` — questionnaire UI, Excel section fill, and cross-route keywords such as inquire/approve/open-by-study via internal list calls). Construct with `PageClass(hub)` only.
+**Submission Request two modules:** list (`SubmissionRequestsListPage`) and form (`SubmissionRequestFormPage` — questionnaire UI, Excel section fill, and cross-route keywords such as `inquire_submission_request` (CRDCDH-4007 confirm-only return-to-user, no comment), approve, and open-by-study via internal list calls). Construct with `PageClass(hub)` only.
 
 ```
 pytest
@@ -400,6 +401,8 @@ Run selections containing PBAC **serially**, including Smoke and Regression; do 
 
 **TC01 data submission headers** (`tests/DataSubmissions/GC/CRDCDH-697/test_TC01_CRDC-VerifyDataSubmissionHeaders.py`) is Submitter. Markers `CRDC_Smoke` and `CRDC_DSFlow`. After create, `read_summary_header()` on the detail page and test asserts (plus collaborators / submission name tooltips). No upload or Validation Results.
 
+**Data View (DSFlow Wave 3)** — run `pytest tests/DataSubmissions/GC -m CRDC_DSFlow -k 'TC15 or TC14 or TC18'` serially as Submitter. TC15 checks export controls on an empty submission, without downloading. TC14 checks Delete tooltips without deleting. TC18 deletes the uploaded data files in its own new submission and verifies the node is empty or gone. TC14 and TC18 share `InputFiles/CRDC/MetadataData/CRDCDH-699_TC18/DataFiles/` and require Python 3.13+ and `SubmitterApiToken` for the selected profile.
+
 **Upload CLI cases** (`CRDCDH-1405 TC101` in smoke, `CRDC_DataFileUpload` CLI cases: [suite-catalog.md](suite-catalog.md)): the test creates a submission, then `upload_files_via_cli(hub, tc_name, "datafile")` (reads the submission id from the page URL, as Katalon does) (`pages/cli_uploader.py`) runs the vendored upload CLI in `tools/crdc-datahub-cli-uploader/`, the same job as Katalon's `CliUploader.uploadFilesViaCli`. It reads the data files straight from `InputFiles/CRDC/MetadataData/<tc>/DataFiles`, copies only the manifest folder's `.tsv`/`.txt` files to the test's temp folder (the CLI writes `<manifest>-final.tsv` there, so `InputFiles` stays clean), and checks the CLI output. A case that expects the CLI to reject files passes `expect_validation_errors=True` and then calls `verify_cli_error_messages(upload, tc_name)` (`utils/cli_verifications.py`), which compares the CLI's upload report errors per file with `<tc>/expected/*.tsv`. Needs `SubmitterApiToken` in your yaml (the test fails, not skips, without it), Python 3.13 or newer, and network access: each run does `pip install -r tools/crdc-datahub-cli-uploader/requirements.txt` first, as Katalon does. `CRDC_CLI_RETRIES`, `CRDC_CLI_OVERWRITE` and `CRDC_CLI_DRYRUN` are optional yaml keys.
 
 **Data validation** cases (one `TC*.tsv` per case, a Steps table plus `# role` / `# enabled` settings lines, under `tests/DataValidation/`; `.xlsx` workbooks also load): collected when `excel_ds_validation.enabled` is true (default in profile examples). See [excel-ds-validation.md](excel-ds-validation.md). After validate, **699 / ICDC / CTDC** cases run `verify_error_details` then `verify_validation_results` (686-Partial is table-only). The marker is still named `CRDC_DataValidation_Excel`. DS create uses 25-char `auto-test_yyyyMMdd_HHxxxx` names (Hub max length; hex in the time segment for parallel `-n 4`). Run all: `pytest tests/DataValidation -m CRDC_DataValidation_Excel`; one case: add `-k TC08`. GC metadata VR (e.g. TC08 invalid integer) lives here only—not under `tests/DataSubmissions/`.
@@ -407,6 +410,8 @@ Run selections containing PBAC **serially**, including Smoke and Regression; do 
 ---
 
 ## Environments (Dev / QA / QA2)
+
+Yaml holds **accounts and URLs**. It does not create Hub studies, programs, or users. After a DB wipe or a new empty env, follow **[environment-seed-checklist.md](environment-seed-checklist.md)** before expecting Smoke / DSFlow / PBAC to pass.
 
 One gitignored YAML file per Hub environment, same idea as a Katalon profile:
 
@@ -521,6 +526,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | Unit (no browser) | `pytest tests/unit -m unit` |
 | Katalon Auxiliary suite | `pytest -m CRDC_Auxiliary` |
 | Katalon Smoke (all 20 linked cases; includes PBAC TC09 and the CLI case) | `pytest -m CRDC_Smoke` — serial |
+| Katalon CTDC suite (partial: 699 TC101, TC103, PW extra TC104) | `pytest -m CRDC_CTDCSuite` — serial |
 | Parallel (PW-only; isolation-safe Hub cases, cookies warm) | `pytest -m CRDC_Parallel -n 4 --dist loadfile` — not `ci/run_suite.sh` |
 | Serial remainder (everything live not on Parallel) | `pytest -m 'not unit and not CRDC_Parallel'` — serial; EnableAll wrap |
 | Katalon PBAC suite (TC01–TC17 + 502 + 2175 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |
@@ -544,6 +550,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | **One DS validation case** (e.g. TC08) | `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08` |
 | Auxiliary CRDCDH-3913 / 4006 / 4027 | `pytest tests/AuxiliaryTests/CRDCDH-3913 tests/AuxiliaryTests/CRDCDH-4006 tests/AuxiliaryTests/CRDCDH-4027` |
 | CRDCDH-3948 SR TC01–TC04 | `pytest -m CRDC_SubmissionRequests -k 3948` |
+| CRDCDH-3948 TC03 only (4007 return-to-user modal) | `pytest -m CRDC_SubmissionRequests -k TC03_CRDCDH_3948` — needs FE **CRDCDH-4010** on the Hub env |
 | CRDCDH-3952 Section D date tooltips | `pytest -m CRDC_SubmissionRequests -k 3952` |
 | TC18 file only | `pytest tests/AuxiliaryTests/test_TC18_LoginAllRolesAndSwitchUser.py` |
 | Against QA2 | `CRDC_PROFILE=qa2 pytest -m CRDC_Auxiliary` |

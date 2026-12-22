@@ -77,9 +77,16 @@ def normalize_summary_header_value(value: str | None) -> str:
 
 CHOOSE_FILES = "CRDC/DataSubmissions/ChooseFiles-Btn"
 UPLOAD_MODEL_VERSION = "CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/ModelVersion-Lbl"
+UPDATE_SUBMISSION_BTN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Update-Btn"
+UPDATE_SUBMISSION_DIALOG = "CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog"
+UPDATE_VERSION_DDN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Version-Ddn"
+UPDATE_VERSION_OPTION = "CRDC/AILocators/DataSubmissions/UpdateDialog/Version-Option"
+UPDATE_SAVE_BTN = "CRDC/AILocators/DataSubmissions/UpdateDialog/Save-Btn"
 UPLOAD = "CRDC/DataSubmissions/Upload-Btn"
 UPLOADING = "CRDC/DataSubmissions/Validation/Uploading-Text"
 VALIDATE = "CRDC/DataSubmissions/Validate-Btn"
+# Text locator above can miss while Hub swaps the Validate label during the job.
+VALIDATE_CONTROL = "CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Validate-Btn"
 VR_TAB = "CRDC/DataSubmissions/Validation/ValidationResults-Tab"
 VR_EXPANDED = "CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn"
 VR_NODE = "CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"
@@ -88,6 +95,7 @@ VR_ISSUE = "CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"
 VR_HEADERS = "CRDC/DataSubmissions/Validation/Table-Headers"
 VR_ROW = "CRDC/DataSubmissions/Validation/Table-Row"
 VR_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResults"
+VR_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-ValidationResultsTooltip"
 _EXPORT_DOWNLOAD_DIR = repo_root() / "test-results" / "downloads"
 
 ERR_DIALOG = "CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/Dialog"
@@ -171,9 +179,13 @@ _CV_ROWS_PER_PAGE = 50
 _CV_REQUIRED_COLUMNS = ("Submitted Identifier", "Node Type", "Severity")
 
 _DV_TAB = "CRDC/AILocators/DataSubmissions/Detail/Tabs/DataView-Tab"
+_DV_PAGINATION = "CRDC/General/Pagination-Toolbar"
+_DV_EXPORT = "CRDC/DataSubmissions/Validation/Download-Btn"
+_DV_EXPORT_TOOLTIP = "CRDC/DataSubmissions/Validation/Download-Btn-DataViewTooltip"
 _DV_NODE_TYPE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn"
 _DV_NODE_OPTION = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Option"
 _DV_DELETE = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn"
+_DV_DELETE_TOOLTIP = "CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Tooltip"
 _DV_HEADER_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/HeaderCheckbox-Chkbx"
 _DV_ROW_CHECK = "CRDC/AILocators/DataSubmissions/Detail/DataView/RowCheckbox-Chkbx"
 _DV_DELETION_ALERT = "CRDC/AILocators/DataSubmissions/Detail/DataView/DeletionAlert"
@@ -194,6 +206,10 @@ def _header_index(names: list[str], wanted: str) -> int:
 class DataSubmissionDetailPage(BasePage):
     """Open submission: metadata upload, Validate, Validation Results, Data View."""
 
+    # After click, Hub shows Validating... then Validate again. Katalon clickValidateButton
+    # waits 30s for the job to start, then 5 minutes because CTDC can take a few minutes.
+    # Ingest is already done (upload_folder 180s).
+    VALIDATE_STARTED_MS = 30_000
     VALIDATE_MS = 300_000
 
     @property
@@ -259,6 +275,36 @@ class DataSubmissionDetailPage(BasePage):
     def cross_validate_button(self) -> Locator:
         """Cross Validate button in the validation controls."""
         return self._loc(_CROSS_VALIDATE)
+
+    @property
+    def data_view_pagination(self) -> Locator:
+        """Return the pagination toolbars on the open Data View tab."""
+        return self._loc(_DV_PAGINATION)
+
+    @property
+    def data_view_export_buttons(self) -> Locator:
+        """Return the Data View export buttons above and below the table."""
+        return self._loc(_DV_EXPORT)
+
+    @property
+    def data_view_export_tooltip(self) -> Locator:
+        """Return the wrapper carrying the Data View export label."""
+        return self._loc(_DV_EXPORT_TOOLTIP).first
+
+    @property
+    def data_view_delete_tooltip(self) -> Locator:
+        """Return the wrapper that receives hover events even when Delete is disabled."""
+        return self._loc(_DV_DELETE_TOOLTIP).first
+
+    @property
+    def validation_results_export_buttons(self) -> Locator:
+        """Return both Validation Results export buttons."""
+        return self._loc(VR_EXPORT)
+
+    @property
+    def validation_results_export_tooltip(self) -> Locator:
+        """Return the hover target for the Validation Results export tooltip."""
+        return self._loc(VR_EXPORT_TOOLTIP).first
 
     @property
     def cv_table_body(self) -> Locator:
@@ -523,15 +569,78 @@ class DataSubmissionDetailPage(BasePage):
         assert_button_selected(self.validation_type_both_radio, True)
         log.info("Validation Type Both is selected")
 
+    def _latest_metadata_batch_status(self) -> str:
+        """Status of the first Metadata row in Upload Activities (newest first), or empty."""
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            type_i = self._first_header_index(headers, _UA_TYPE_HEADERS)
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            if min(type_i, status_i) < 0:
+                return ""
+            rows = self._read_table_rows_full_text(self._loc(_UA_ROW))
+            for cells in rows:
+                if len(cells) <= max(type_i, status_i):
+                    continue
+                if cells[type_i].strip().lower() != "metadata":
+                    continue
+                return cells[status_i].strip()
+        except Exception as exc:
+            log.info("latest Metadata batch status unread: %s", exc)
+        return ""
+
+    def change_data_model_version(self, version: str) -> None:
+        """DCP/Admin Update Data Submission: set Data Model Version and wait for the Upload Metadata line.
+
+        Hub prefixes the menu label with v when the stored version has no v. Ingest uses this pin.
+        """
+        trimmed = (version or "").strip()
+        if not trimmed:
+            raise ValueError("change_data_model_version: version is required")
+        option_label = trimmed if trimmed.lower().startswith("v") else f"v{trimmed}"
+        log.info("change_data_model_version: pinning Data Model Version to %s", option_label)
+        self._loc(UPDATE_SUBMISSION_BTN).first.click()
+        dialog = self._loc(UPDATE_SUBMISSION_DIALOG).first
+        expect(dialog).to_be_visible()
+        self._select_dropdown(
+            self._loc(UPDATE_VERSION_DDN),
+            self._loc(UPDATE_VERSION_OPTION, version=option_label),
+        )
+        self._loc(UPDATE_SAVE_BTN).click()
+        expect(dialog).to_be_hidden()
+        expect(self.upload_model_version).to_contain_text(trimmed)
+        log.info(
+            "change_data_model_version: Upload Metadata line is %r",
+            self.upload_model_version.inner_text(),
+        )
+
     def click_validate(self) -> None:
-        """Click Validate, wait until disabled then enabled again (Katalon up to 5 minutes)."""
+        """Click Validate and wait until it is enabled again (validation finished).
+
+        upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
+        stops here so a dead ingest does not sit on Validate. After click, Hub sets the
+        same data-testid button to Validating... (disabled). Wait for that label, then
+        VALIDATE_MS (5 minutes) for Validate enabled again.
+        """
+        batch_status = self._latest_metadata_batch_status()
+        log.info("click_validate: latest Metadata batch status=%r", batch_status)
+        if batch_status.lower() == "failed":
+            raise AssertionError(
+                "click_validate: latest Metadata batch is Failed; Validate will not run."
+            )
         btn = self._loc(VALIDATE)
+        log.info("click_validate: waiting for Validate to be enabled")
         expect(btn).to_be_enabled(timeout=30_000)
+        log.info("click_validate: found Validate enabled")
+        log.info("click_validate: clicking Validate")
         btn.click()
-        log.info("Waiting for Validation to finish - waiting up to 5 minutes")
-        expect(btn).to_be_disabled(timeout=self.DEFAULT_MS)
-        expect(btn).to_be_enabled(timeout=self.VALIDATE_MS)
-        log.info("Validation finished; Validate is enabled again")
+        log.info("click_validate: clicked Validate")
+        control = self._loc(VALIDATE_CONTROL)
+        log.info("click_validate: waiting to see Validating...")
+        expect(control).to_have_text("Validating...", timeout=self.VALIDATE_STARTED_MS)
+        log.info("click_validate: seeing Validating...; waiting for job to finish (up to 5 minutes)")
+        expect(control).to_have_text("Validate", timeout=self.VALIDATE_MS)
+        expect(control).to_be_enabled(timeout=10_000)
+        log.info("click_validate: found Validate enabled again")
 
     def upload_metadata_file(self, absolute_path: Path) -> None:
         """Choose one TSV, Upload, wait for ingest, then wait until Validate enables (PBAC / Katalon uploadMetadataUI).
@@ -659,10 +768,14 @@ class DataSubmissionDetailPage(BasePage):
         complete = self._loc(_ACTION_COMPLETE).first
         return cross.is_visible() or release.is_visible() or complete.is_visible()
 
-    def open_validation_results(self) -> None:
-        """Validation Results tab, then aggregated/expanded view with filters visible."""
+    def open_validation_results_tab(self) -> None:
+        """Open Validation Results without requiring issues or expanded filters."""
         self._loc(VR_TAB).click()
         self.wait_loading_spinner_gone()
+
+    def open_validation_results(self) -> None:
+        """Validation Results tab, then aggregated/expanded view with filters visible."""
+        self.open_validation_results_tab()
         self._ensure_validation_results_expanded()
 
     # --- Validation Results export (Katalon CRDCDH-1035) ---
@@ -688,10 +801,9 @@ class DataSubmissionDetailPage(BasePage):
 
     def verify_validation_results_export_enabled(self) -> None:
         """Validation Results tab: the export button is visible and enabled (Katalon verifyButtonEnabled true)."""
-        self._loc(VR_TAB).click()
-        self.wait_loading_spinner_gone()
+        self.open_validation_results_tab()
         # The table has an export icon above and below it; Katalon used the first match.
-        export = self._loc(VR_EXPORT).first
+        export = self.validation_results_export_buttons.first
         export.wait_for(state="visible")
         expect(export).to_be_enabled()
         log.info("Validation Results export button is enabled for %s", self._hub.role)
@@ -1230,12 +1342,21 @@ class DataSubmissionDetailPage(BasePage):
         self._loc(_DV_NODE_TYPE).first.wait_for(state="visible")
         self.wait_for_generic_table_settled()
 
+    def _selected_data_view_node(self) -> str:
+        # Use the option text before CSS capitalization, as in NodeType-Option.
+        return (self._loc(_DV_NODE_TYPE).first.text_content() or "").strip()
+
     def select_data_view_node(self, node: str) -> None:
         """Choose Node Type and wait for that node's table to settle."""
         log.info("Data View: select node %r", node)
+        if self._selected_data_view_node() == node:
+            self.wait_for_generic_table_settled()
+            return
+        dropdown = self._loc(_DV_NODE_TYPE)
         rows = self._loc(_DV_TABLE_ROW)
         before = self._table_fingerprint(rows)
-        self._select_dropdown(self._loc(_DV_NODE_TYPE), self._loc(_DV_NODE_OPTION, node=node))
+        self._select_dropdown(dropdown, self._loc(_DV_NODE_OPTION, node=node))
+        expect(dropdown.first).to_have_text(node)
         self.wait_loading_spinner_gone()
         self.wait_for_generic_table_settled(rows, previous=before)
 
@@ -1292,7 +1413,7 @@ class DataSubmissionDetailPage(BasePage):
 
     def verify_data_view_empty(self, node: str) -> None:
         """After delete-all: 0 visible rows on this node, or the node is gone from Node Type."""
-        selected = (self._loc(_DV_NODE_TYPE).first.inner_text() or "").strip()
+        selected = self._selected_data_view_node()
         rows = self.read_visible_row_count()
         if selected == node:
             log.info("Data View %s after delete-all: %s visible rows", node, rows)
