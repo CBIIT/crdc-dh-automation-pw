@@ -296,6 +296,48 @@ def test_excel_collection_smoke_marker() -> None:
     assert collected == set(_SMOKE_CASE_STEMS), proc.stdout
 
 
+@pytest.mark.unit
+def test_excel_ctdc_suite_allowlist_matches_committed_workbooks() -> None:
+    """Each CTDC suite stem must be a committed TC*.xlsx or TC*.tsv."""
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS
+
+    committed = {p.stem for p in _discover_committed_excel_cases()}
+    missing = sorted(_CTDC_SUITE_STEMS - committed)
+    assert not missing, f"CTDC suite stems with no workbook under tests/DataValidation: {missing}"
+
+
+@pytest.mark.unit
+def test_excel_collection_ctdc_suite_marker() -> None:
+    """Only the CTDC Excel stems are collected under -m CRDC_CTDCSuite."""
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS
+
+    env = {**os.environ, "CRDC_EXCEL_DS_VALIDATION": "1"}
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/DataValidation",
+            "-m",
+            "CRDC_CTDCSuite",
+            "--collect-only",
+            "-q",
+        ],
+        cwd=repo_root(),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    collected = {
+        line.split("::", 1)[1].split("[", 1)[0]
+        for line in proc.stdout.splitlines()
+        if ".xlsx::" in line or ".tsv::" in line
+    }
+    assert collected == set(_CTDC_SUITE_STEMS), proc.stdout
+
+
 # PW-only CTDC 699 case: original TC101 data with participant NO1 expected as Value not permitted.
 # It depends on STS having values for the Hub's CTDC model version, so it stays out of smoke.
 _CTDC_NO1_CASE_STEM = "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC"
@@ -304,11 +346,12 @@ _CTDC_NO1_CASE_STEM = "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC"
 @pytest.mark.unit
 def test_ctdc_no1_case_is_committed_but_not_smoke() -> None:
     """TC104 is a committed workbook, collected as a normal Excel case, and not a smoke member."""
-    from crdc_pw.utils.excel_ds_test_runner.test_collector import _SMOKE_CASE_STEMS
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS, _SMOKE_CASE_STEMS
 
     committed = {p.stem for p in _discover_committed_excel_cases()}
     assert _CTDC_NO1_CASE_STEM in committed
     assert _CTDC_NO1_CASE_STEM not in _SMOKE_CASE_STEMS
+    assert _CTDC_NO1_CASE_STEM in _CTDC_SUITE_STEMS
 
     env = {**os.environ, "CRDC_EXCEL_DS_VALIDATION": "1"}
     proc = subprocess.run(

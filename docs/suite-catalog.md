@@ -32,10 +32,11 @@ CI-style (EnableAll before and after, serial, no traces): `bash ci/run_suite.sh 
 | `CRDC_DataValidation_Excel` | `pytest tests/DataValidation -m CRDC_DataValidation_Excel` | yes (shared study; `-n` mixed VR) |
 | `CRDC_SubmissionRequests` | `pytest -m CRDC_SubmissionRequests` | optional |
 | `CRDC_Regression` | `pytest -m CRDC_Regression` | **yes** (includes PBAC) |
+| `CRDC_CTDCSuite` | `pytest -m CRDC_CTDCSuite` | **yes** (shared `autoQA` study; EnableAll wrap in `ci/run_suite.sh` / launcher) |
 
 One file: `pytest tests/AuxiliaryTests/test_TC08_ManageStudiesListAndFilter.py`. One Excel case: `pytest tests/DataValidation -m CRDC_DataValidation_Excel -k TC08`.
 
-Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_CTDCSuite`, `CRDC_DebugSuite`.
+Markers with **no tests yet:** `CRDC_EmailNotifications`, `CRDC_API`, `CRDC_ICDCSuite`, `CRDC_DebugSuite`.
 
 ---
 
@@ -195,8 +196,8 @@ pytest -m CRDC_DataValidation
 | TC07–TC10, TC20 | `GC/CRDCDH-686-Partial/` |
 | TC04, TC05 | `GC/CRDCDH-699/` |
 | TC01 external URL | `GC/CRDCDH-2561/` (fails on study until [CRDCDH-4077](https://tracker.nci.nih.gov/browse/CRDCDH-4077); program URL still errors) |
-| TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**) |
-| TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` |
+| TC101 long-form CTDC | `CTDC/CRDCDH-699-CTDC/` (**Smoke**, **CTDCSuite**) |
+| TC103, TC104 CTDC | `CTDC/CRDCDH-699-CTDC/` (**CTDCSuite**) |
 | TC36 related property ICDC | `ICDC/CRDCDH-699-ICDC/` (**Smoke**) |
 | TC35, TC37 ICDC | `ICDC/CRDCDH-699-ICDC/` |
 
@@ -219,6 +220,25 @@ pytest -m CRDC_SubmissionRequests -k 3948
 | `CRDCDH-3948/test_TC03_…_InRevision_SaveRequiresNewContent.py` | |
 | `CRDCDH-3948/test_TC04_…_Reopened_SaveRequiresNewContent.py` | |
 | `CRDCDH-3952/test_TC01_…_SectionD_DateTooltips.py` | |
+
+---
+
+## `CRDC_CTDCSuite`
+
+Partial port of Katalon `CRDC_CTDCSuite.ts` (12 cases). Excel 699 **TC101** (also Smoke) and **TC103**; PW-only **TC104** (CDE PV) is marked too. Not ported: 1405 batch/CLI, 697 CLI, 1382 Data View, 1051 TC38, 3839 TC03.
+
+```bash
+pytest -m CRDC_CTDCSuite
+bash ci/run_suite.sh CRDC_CTDCSuite
+```
+
+| Stem | Also on |
+|---|---|
+| TC101 long-form VR | Smoke, DataValidation_Excel |
+| TC103 consent-code VR | DataValidation_Excel |
+| TC104 CDE PV (`NO1`) | DataValidation_Excel (PW extra; not in Katalon `.ts`) |
+
+Serial (shared `autoQA` study). DCP pins ingest to 4.10.0 (TC103/TC104 DCP-first; TC101 Submitter → DCP pin → Submitter).
 
 ---
 
