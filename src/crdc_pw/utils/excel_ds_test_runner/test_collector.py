@@ -45,6 +45,15 @@ _SMOKE_CASE_STEMS = frozenset(
     }
 )
 
+# Katalon CRDC_CTDCSuite.ts: 699 TC101, TC103. TC104 is PW-only (no Katalon .ts link).
+_CTDC_SUITE_STEMS = frozenset(
+    {
+        "TC101_CRDCDH-699_VerifyValidationResultsLongFormErrorsCTDC",
+        "TC103_CRDCDH-699_VerifyValidationResultsConsentCodeErrorsCTDC",
+        "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC",
+    }
+)
+
 
 def _duplicate_format_error(case_path: Path) -> str | None:
     """Message when the same case stem exists as both .xlsx and .tsv in one folder."""
@@ -70,6 +79,8 @@ def _make_test_fn(case_path: Path, role: str):
 
     if case_path.stem in _SMOKE_CASE_STEMS:
         test_fn = pytest.mark.CRDC_Smoke(test_fn)
+    if case_path.stem in _CTDC_SUITE_STEMS:
+        test_fn = pytest.mark.CRDC_CTDCSuite(test_fn)
     test_fn.__name__ = case_path.stem
     return test_fn
 

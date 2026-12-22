@@ -41,6 +41,7 @@ The framework can:
 | PBAC | `CRDC_PBAC` | TC01-TC05 defaults, TC06-TC10 positives, TC11-TC15 negatives, TC16–TC17 manage-scope vs DocumentDB (skip if `MongoUri` empty), CRDCDH-502, CRDCDH-2175, then EnableAllPermissions |
 | Data Submissions | `CRDC_DSFlow`, `CRDC_DataFileUpload` | 13 of 15 DSFlow cases collected and 15 Data File Upload cases under `tests/DataSubmissions/GC/`. DSFlow TC14 and TC18 also use the upload CLI. |
 | Data validation | `CRDC_DataValidation_Excel` | 15 GC / ICDC / CTDC cases defined as TSV under `tests/DataValidation/` |
+| CTDC | `CRDC_CTDCSuite` | Partial: 699 TC101, TC103, PW-only TC104 (`pytest -m CRDC_CTDCSuite`) |
 | Submission Requests | `CRDC_SubmissionRequests` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
 Not here yet: notification emails, GraphQL/API cases, and the remaining Data Submissions and Submission Request cases. `pytest --collect-only -q -m <marker>` shows exactly what a marker selects.
@@ -525,6 +526,7 @@ Always activate the venv first (`source .venv/bin/activate`). Case-by-case lists
 | Unit (no browser) | `pytest tests/unit -m unit` |
 | Katalon Auxiliary suite | `pytest -m CRDC_Auxiliary` |
 | Katalon Smoke (all 20 linked cases; includes PBAC TC09 and the CLI case) | `pytest -m CRDC_Smoke` — serial |
+| Katalon CTDC suite (partial: 699 TC101, TC103, PW extra TC104) | `pytest -m CRDC_CTDCSuite` — serial |
 | Parallel (PW-only; isolation-safe Hub cases, cookies warm) | `pytest -m CRDC_Parallel -n 4 --dist loadfile` — not `ci/run_suite.sh` |
 | Serial remainder (everything live not on Parallel) | `pytest -m 'not unit and not CRDC_Parallel'` — serial; EnableAll wrap |
 | Katalon PBAC suite (TC01–TC17 + 502 + 2175 + EnableAll restore) | `pytest -m CRDC_PBAC` — serial; do not use `-n` |

@@ -278,7 +278,8 @@ These are **not** recreated in Hub UI; they break until updated in `config/<prof
 | **CRDC_Regression** | Serial union of what is already marked. Needs every focused-suite seed except EmailNotifications. Do not run in parallel with other Hub jobs on the same env. |
 | **CRDC_EmailNotifications** | Not ported. ATS study, AlternateSubmitter access, Gmail BCC mailboxes. |
 | **CRDC_API** | Not ported. CDS study `autoQA - AutomationQA_API_Tests` on program **auto_program-api**. Set **`ApiStudyId`**. Refresh SubmitterApiToken. |
-| **CRDC_ICDCSuite** / **CRDC_CTDCSuite** | Not ported as suite markers. Same `autoQA - AutomationQA_Study` selectable for ICDC/CTDC. CV + 3839 studies per commons. DataValidation Excel already runs some ICDC/CTDC TSV cases. |
+| **CRDC_ICDCSuite** | Marker registered; Excel 699 TC35–TC37 not yet on the marker. Same `autoQA - AutomationQA_Study` for ICDC. |
+| **CRDC_CTDCSuite** | Excel 699 TC101 / TC103 / PW extra TC104. Same `autoQA - AutomationQA_Study`. DCP needs CTDC assignment + review (EnableAll wrap). Remaining Katalon CTDC cases not ported; CV + 3839 studies still needed when those land. |
 
 ---
 

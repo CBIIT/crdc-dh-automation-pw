@@ -48,16 +48,36 @@ CTDC_TC101_PINNED_SEQUENCE = (
     "verify_validation_results",
 )
 
+# DCP-first pin: login as Dcp, create, pin 4.10.0, then upload (no switch_user).
+CTDC_DCP_PINNED_SEQUENCE = (
+    "open_data_submissions",
+    "create_data_submission",
+    "change_data_model_version",
+    "upload_metadata_folder",
+    "click_validate",
+    "verify_error_details",
+    "verify_validation_results",
+)
+
 _CTDC_TC101_STEM = "TC101_CRDCDH-699_VerifyValidationResultsLongFormErrorsCTDC"
+_CTDC_DCP_PINNED_STEMS = frozenset(
+    {
+        "TC103_CRDCDH-699_VerifyValidationResultsConsentCodeErrorsCTDC",
+        "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC",
+    }
+)
 
 
 def _expected_step_sequence(path: Path, normalized: list[str]) -> tuple[str, ...]:
     """686-Partial stays 5-step; 699/ICDC/CTDC Excel cases use error-details step.
 
-    CTDC TC101 pins ingest to 4.10.0 (Dcp update) before upload.
+    CTDC TC101 pins ingest to 4.10.0 (Dcp update) before upload, then returns to Submitter.
+    CTDC TC103/TC104 login as Dcp and pin in place.
     """
     if path.stem == _CTDC_TC101_STEM:
         return CTDC_TC101_PINNED_SEQUENCE
+    if path.stem in _CTDC_DCP_PINNED_STEMS:
+        return CTDC_DCP_PINNED_SEQUENCE
     if "686-Partial" in path.as_posix():
         return CANONICAL_VR_SEQUENCE
     if "verify_error_details" in normalized:
@@ -276,6 +296,48 @@ def test_excel_collection_smoke_marker() -> None:
     assert collected == set(_SMOKE_CASE_STEMS), proc.stdout
 
 
+@pytest.mark.unit
+def test_excel_ctdc_suite_allowlist_matches_committed_workbooks() -> None:
+    """Each CTDC suite stem must be a committed TC*.xlsx or TC*.tsv."""
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS
+
+    committed = {p.stem for p in _discover_committed_excel_cases()}
+    missing = sorted(_CTDC_SUITE_STEMS - committed)
+    assert not missing, f"CTDC suite stems with no workbook under tests/DataValidation: {missing}"
+
+
+@pytest.mark.unit
+def test_excel_collection_ctdc_suite_marker() -> None:
+    """Only the CTDC Excel stems are collected under -m CRDC_CTDCSuite."""
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS
+
+    env = {**os.environ, "CRDC_EXCEL_DS_VALIDATION": "1"}
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/DataValidation",
+            "-m",
+            "CRDC_CTDCSuite",
+            "--collect-only",
+            "-q",
+        ],
+        cwd=repo_root(),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    collected = {
+        line.split("::", 1)[1].split("[", 1)[0]
+        for line in proc.stdout.splitlines()
+        if ".xlsx::" in line or ".tsv::" in line
+    }
+    assert collected == set(_CTDC_SUITE_STEMS), proc.stdout
+
+
 # PW-only CTDC 699 case: original TC101 data with participant NO1 expected as Value not permitted.
 # It depends on STS having values for the Hub's CTDC model version, so it stays out of smoke.
 _CTDC_NO1_CASE_STEM = "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC"
@@ -284,11 +346,12 @@ _CTDC_NO1_CASE_STEM = "TC104_CRDCDH-699_VerifyCdePermissibleValueErrorsCTDC"
 @pytest.mark.unit
 def test_ctdc_no1_case_is_committed_but_not_smoke() -> None:
     """TC104 is a committed workbook, collected as a normal Excel case, and not a smoke member."""
-    from crdc_pw.utils.excel_ds_test_runner.test_collector import _SMOKE_CASE_STEMS
+    from crdc_pw.utils.excel_ds_test_runner.test_collector import _CTDC_SUITE_STEMS, _SMOKE_CASE_STEMS
 
     committed = {p.stem for p in _discover_committed_excel_cases()}
     assert _CTDC_NO1_CASE_STEM in committed
     assert _CTDC_NO1_CASE_STEM not in _SMOKE_CASE_STEMS
+    assert _CTDC_NO1_CASE_STEM in _CTDC_SUITE_STEMS
 
     env = {**os.environ, "CRDC_EXCEL_DS_VALIDATION": "1"}
     proc = subprocess.run(
@@ -517,6 +580,89 @@ def test_run_testcase_excel_dispatches_ctdc_pin_steps(tmp_path: Path) -> None:
         ("validate",),
         ("error_details", "CRDCDH-699_TC101", "CTDC"),
         ("verify", "CRDCDH-699_TC101", "CTDC"),
+    ]
+
+
+@pytest.mark.unit
+def test_run_testcase_excel_dispatches_ctdc_dcp_pin_steps(tmp_path: Path) -> None:
+    """Guards Dcp-first change_data_model_version dispatch for CTDC TC103/TC104."""
+    path = tmp_path / "TC103_pin.xlsx"
+    _write_minimal_excel_case(
+        path,
+        role="Dcp",
+        input_root="InputFiles/CRDC/MetadataData/CRDCDH-699_TC103",
+        steps=[
+            ("open_data_submissions", "", ""),
+            (
+                "create_data_submission",
+                "New|metadata only|CTDC|autoQA - AutomationQA_Study",
+                "",
+            ),
+            ("change_data_model_version", "4.10.0", ""),
+            ("upload_metadata_folder", "CRDCDH-699_TC103", ""),
+            ("click_validate", "", ""),
+            ("verify_error_details", "CRDCDH-699_TC103", "CTDC"),
+            ("verify_validation_results", "CRDCDH-699_TC103", "CTDC"),
+        ],
+    )
+    calls: list[tuple[str, ...]] = []
+
+    class StubList:
+        def open(self) -> None:
+            calls.append(("open",))
+
+        def create_data_submission(self, a: str, b: str, c: str, d: str) -> str:
+            calls.append(("create", a, b, c, d))
+            return "auto-test_dcp_pin"
+
+        def open_created_submission(self, name: str) -> None:
+            calls.append(("reopen", name))
+
+    class StubDetail:
+        def change_data_model_version(self, version: str) -> None:
+            calls.append(("pin", version))
+
+        def upload_folder(self, folder: str) -> None:
+            calls.append(("upload", folder))
+
+        def click_validate(self) -> None:
+            calls.append(("validate",))
+
+        def verify_error_details_for_submitted_id_for_tc(self, tc: str, *, model: str) -> None:
+            calls.append(("error_details", tc, model))
+
+        def verify_validation_results_vs_expected_for_tc(self, tc: str, *, model: str) -> None:
+            calls.append(("verify", tc, model))
+
+    class StubHub:
+        page = object()
+        locators = object()
+
+    import crdc_pw.utils.excel_ds_test_runner.step_runner as sr
+
+    orig_list = sr.DataSubmissionsListPage
+    orig_detail = sr.DataSubmissionDetailPage
+    orig_switch = sr.switch_user
+    list_inst = StubList()
+    detail_inst = StubDetail()
+    sr.DataSubmissionsListPage = lambda *a, **k: list_inst  # type: ignore[misc, assignment]
+    sr.DataSubmissionDetailPage = lambda *a, **k: detail_inst  # type: ignore[misc, assignment]
+    sr.switch_user = lambda hub, role: calls.append(("switch", role))  # type: ignore[misc, assignment]
+    try:
+        run_testcase_excel(StubHub(), path)  # type: ignore[arg-type]
+    finally:
+        sr.DataSubmissionsListPage = orig_list
+        sr.DataSubmissionDetailPage = orig_detail
+        sr.switch_user = orig_switch
+
+    assert calls == [
+        ("open",),
+        ("create", "New", "metadata only", "CTDC", "autoQA - AutomationQA_Study"),
+        ("pin", "4.10.0"),
+        ("upload", "CRDCDH-699_TC103"),
+        ("validate",),
+        ("error_details", "CRDCDH-699_TC103", "CTDC"),
+        ("verify", "CRDCDH-699_TC103", "CTDC"),
     ]
 
 

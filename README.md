@@ -14,6 +14,7 @@ Playwright Python test framework for **CRDC Data Hub**. It is a behavior-preserv
 | Data Submissions (DSFlow) | `CRDC_DSFlow` | `tests/DataSubmissions/GC/` | 13 of 15 Katalon cases collected, including Data View export controls, Delete tooltips and data file deletion. [Port status](docs/dev/katalon-suite-port-status.md): TC202 and TC23 remain. |
 | Data File Upload | `CRDC_DataFileUpload` | `tests/DataSubmissions/GC/` | 15 on the marker (Katalon DFU plus zip/unicode CLI). Dual-run vs Katalon still required before retiring the Katalon suite |
 | Data validation | `CRDC_DataValidation_Excel` | `tests/DataValidation/` | 15 cases for GC, ICDC and CTDC, defined as TSV (Excel also works); see [docs/excel-ds-validation.md](docs/excel-ds-validation.md) |
+| CTDC | `CRDC_CTDCSuite` | `tests/DataValidation/CTDC/` | Partial: 699 TC101, TC103, and PW-only TC104. Remaining Katalon CTDC cases not ported |
 | Submission Requests | `CRDC_SubmissionRequests` | `tests/SubmissionRequest/` | CRDCDH-332 TC01, CRDCDH-3948 TC01-TC04, CRDCDH-3952 TC01 |
 
 **Not ported yet:** notification emails, GraphQL/API cases, the remaining DSFlow cases, and the remaining Submission Request cases. Run `pytest --collect-only -q -m <marker>` to see exactly what a marker selects.

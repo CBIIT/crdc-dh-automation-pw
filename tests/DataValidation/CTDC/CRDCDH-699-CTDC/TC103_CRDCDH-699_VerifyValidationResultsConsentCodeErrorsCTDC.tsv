@@ -1,9 +1,10 @@
-# role	Submitter
+# role	Dcp
 # enabled	Y
 Input Excel	Action	Params	Model
 InputFiles/CRDC/MetadataData/CRDCDH-699_TC103			
 	open_data_submissions		
 	create_data_submission	New|metadata only|CTDC|autoQA - AutomationQA_Study	
+	change_data_model_version	4.10.0	
 	upload_metadata_folder	CRDCDH-699_TC103	
 	click_validate		
 	verify_error_details	CRDCDH-699_TC103	CTDC

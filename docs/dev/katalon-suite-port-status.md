@@ -23,7 +23,7 @@ Update this file when a suite is complete or a wave lands.
 | `CRDC_SubmissionRequests` | 19 | 5 (+ PW-only 3952) | **Partial** | After DSFlow, or in parallel if SR-focused |
 | `CRDC_Regression` | 96 | Overlap only (not a full suite port) | **Partial** | Follows the other suites; add the marker as cases land |
 | `CRDC_ICDCSuite` | 9 | 3 Excel (699 TC35–TC37) | **Partial** | After GC DS / DV |
-| `CRDC_CTDCSuite` | 12 | 2 Excel (699 TC101, TC103) | **Partial** | After GC DS / DV |
+| `CRDC_CTDCSuite` | 12 | 2 Excel (699 TC101, TC103) + PW extra TC104 on `CRDC_CTDCSuite` | **Partial** | Remaining 10 Katalon cases after GC DS / DV |
 | `CRDC_EmailNotifications` | 26 | 0 | Not started | Defer (Gmail oracle) |
 | `CRDC_API` | 3 | 0 | Not started | Defer (GraphQL, no browser) |
 | `CRDC_DebugSuite` | scratch | — | Skip | Not a product suite |
@@ -130,9 +130,9 @@ Katalon `CRDC_Regression.ts` is a **union** (SR, API, Auxiliary, most DS, PBAC, 
 
 ### CTDC suite — 2 / 12
 
-**Done (Excel):** 699 TC101, TC103. **PW-only:** 699 TC104.
+**Done (Excel, marker `CRDC_CTDCSuite`):** 699 TC101, TC103. **PW-only extra on the marker:** 699 TC104.
 
-**Not ported:** 1405 TC103 / TC105 / TC108–TC111; 697 TC101 size/md5; 1382 TC102 Data View delete; 1051 TC38 cross-val; 3839 TC03 SR auto-populate.
+**Not ported:** 1405 TC103 / TC105 / TC108–TC111; 697 TC101 size/md5; 1382 TC102 Data View delete; 1051 TC38 cross-val; 3839 TC03 SR auto-populate. Add `CRDC_CTDCSuite` when those land.
 
 ---
 
