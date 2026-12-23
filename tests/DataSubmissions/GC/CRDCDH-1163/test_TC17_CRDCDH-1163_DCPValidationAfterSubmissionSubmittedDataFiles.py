@@ -8,7 +8,7 @@ empty) and Python 3.13 or newer for the CLI.
 
 Flow:
   1. Submitter creates a New GC both (metadata and data files) submission on ATS
-  2. Upload a unique program.tsv, then CLI-upload the TC17 data files
+  2. Upload a unique program.tsv, parent nodes matching the CLI manifest, then CLI-upload the TC17 data files
   3. Reload, select Validation Type Both (wait until Upload Activities is not Uploading),
      Validation Target All, validate and submit
   4. Dcp opens that submission by id: status is Submitted, Validate is still enabled,
@@ -55,12 +55,13 @@ def test_TC17_CRDCDH_1163_DCPValidationAfterSubmissionSubmittedDataFiles(hub: Hu
     log.info("Created submission %s", submission_name)
     detail.wait_loading_spinner_gone()
 
-    # 2. Unique program.tsv, then CLI data files
+    # 2. Unique program.tsv, parent nodes matching the CLI manifest, then CLI data files
     temp = prepare_unique_program_tsv()
     try:
         detail.upload_metadata_file(temp)
     finally:
         temp.unlink(missing_ok=True)
+    detail.upload_folder(TC_NAME)
     upload_files_via_cli(hub, TC_NAME, "datafile")
 
     # 3. Reload, Both + All, validate, submit
