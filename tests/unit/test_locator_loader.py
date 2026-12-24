@@ -169,6 +169,21 @@ def test_login_and_header_paths_used_by_smoke(locators: LocatorLoader) -> None:
     )
     assert "Confirm" in inquire_confirm
     assert "dialog" in inquire_confirm
+    inquire_cancel = locators.get(
+        "CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn"
+    )
+    assert "Cancel" in inquire_cancel
+    assert "Return request to user" in inquire_cancel
+    assert "export-submission-request-button" in locators.get(
+        "CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn"
+    )
+    assert "status-bar-history-dialog" in locators.get(
+        "CRDC/AILocators/SubmissionRequests/StatusBar/History-Dialog"
+    )
+    assert "history-item-" in locators.get(
+        "CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status"
+    )
+    assert locators.get("CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn")
 
     # CRDCDH-3952 Section D date tooltips
     assert "section-d-targeted-data-submission-delivery-date" in locators.get(

@@ -188,6 +188,50 @@ class SubmissionRequestsListPage(BasePage):
         self.page.wait_for_timeout(2000)
         self.wait_for_list_table_settled()
 
+    def assert_default_status_filter_includes(self, labels: list[str]) -> None:
+        """Open Status multi-select and assert each label is currently selected.
+
+        Does not clear selections. Closes the listbox with Escape.
+        Used for CRDCDH-3840 default In Revision on the list filter.
+        """
+        expected = [s.strip() for s in labels if s and s.strip()]
+        if not expected:
+            raise AssertionError("assert_default_status_filter_includes: labels is required")
+        self._loc(_STATUS_FILTER).first.click()
+        self.page.wait_for_timeout(500)
+        try:
+            listbox = self.page.locator("[role='listbox']").first
+            if not listbox.is_visible():
+                listbox = self.page.locator("ul.MuiList-root").first
+            if not listbox.is_visible():
+                raise AssertionError(
+                    "assert_default_status_filter_includes: Status listbox not found"
+                )
+            selected = listbox.locator("li[aria-selected='true'], li.Mui-selected")
+            selected_labels: list[str] = []
+            for i in range(selected.count()):
+                text = (selected.nth(i).inner_text() or "").strip()
+                if text:
+                    selected_labels.append(text)
+            missing = [
+                needle
+                for needle in expected
+                if not any(label.lower() == needle.lower() for label in selected_labels)
+            ]
+            if missing:
+                raise AssertionError(
+                    "assert_default_status_filter_includes: missing "
+                    f"{missing}; selected={selected_labels}"
+                )
+            log.info(
+                "Default status filter includes %s (selected=%s)",
+                expected,
+                selected_labels,
+            )
+        finally:
+            self.page.keyboard.press("Escape")
+            self.page.wait_for_timeout(500)
+
     def _select_status_filter(self, status_csv: str) -> None:
         """Multi-select status dropdown; values are comma-separated UI labels."""
         values = [s.strip() for s in status_csv.split(",") if s.strip()]

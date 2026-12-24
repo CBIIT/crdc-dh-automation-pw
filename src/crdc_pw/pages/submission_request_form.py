@@ -13,7 +13,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from playwright.sync_api import Locator, expect
 
@@ -66,6 +66,24 @@ SR_RETURN_REQUEST_MODAL_BODY = (
     "Are you sure you want to move this submission request to Inquired and return it to the user?"
 )
 
+# crdc-datahub-ui QuestionnaireTooltips STATUS_DESCRIPTIONS (Katalon SubmissionRequest map).
+SR_STATUS_DESCRIPTIONS: dict[str, str] = {
+    "New": "The request form was created.",
+    "In Progress": "The request form was started but not submitted.",
+    "Submitted": "The request form was submitted for review.",
+    "In Review": "The request form is under evaluation by the Submission Review Committee.",
+    "Approved": "The request form was reviewed and approved.",
+    "Reopened": "The approved request form was reopened for editing.",
+    "Rejected": "The request form was reviewed and rejected.",
+    "Inquired": "Additional information or clarification was requested from the submitter.",
+    "In Revision": "The request form was reopened for additional information from the submitter.",
+    "Canceled": "The request form was manually canceled and is no longer active.",
+    "Deleted": (
+        "The request form was automatically deleted by the system due to inactivity "
+        "and is no longer active."
+    ),
+}
+
 _DEFAULT_APPROVAL_COMMENT = "Automated test approval - CRDC submission request."
 
 _STATUS_LBL = "CRDC/AILocators/SubmissionRequests/StatusBar/Status-Lbl"
@@ -73,6 +91,12 @@ _SAVE_BTN = "CRDC/AILocators/SubmissionRequests/Form/Navigation/Save-Btn"
 _SAVE_TOOLTIP = "CRDC/AILocators/SubmissionRequests/Form/Navigation/Save-Btn-TooltipTrigger"
 _PI_ADDRESS = "CRDC/AILocators/SubmissionRequests/Form/SectionA/PI-Address-TxtBx"
 _EXPORT_BTN = "CRDC/AILocators/SubmissionRequests/Form/ExportForm/ExportForm-Btn"
+_DOWNLOAD_PDF_BTN = "CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn"
+_FULL_HISTORY_BTN = "CRDC/AILocators/SubmissionRequests/StatusBar/FullHistory-Btn"
+_HISTORY_DIALOG = "CRDC/AILocators/SubmissionRequests/StatusBar/History-Dialog"
+_HISTORY_ITEM_STATUS = "CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status"
+_HISTORY_CLOSE_BTN = "CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn"
+_INQUIRE_CANCEL_BTN = "CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn"
 _IMPORT_BTN = "CRDC/AILocators/SubmissionRequests/Form/ImportForm/ImportForm-Btn"
 _IMPORT_UPLOAD = "CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Upload-Input"
 _IMPORT_CONFIRM = "CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Confirm-Btn"
@@ -299,6 +323,55 @@ class SubmissionRequestFormPage(BasePage):
         self._loc(_PROGRESS_A).first.click()
         log.info("Opened Section A via progress bar")
 
+    def open_full_history_dialog(self) -> None:
+        """Click Full History on the status bar and wait for the history dialog."""
+        self._loc(_FULL_HISTORY_BTN).first.click()
+        dialog = self._loc(_HISTORY_DIALOG).first
+        dialog.wait_for(state="visible", timeout=self.DEFAULT_MS)
+        log.info("Full History dialog open")
+
+    def close_full_history_dialog(self) -> None:
+        """Close Full History via the shared history-dialog close button."""
+        close = self._loc(_HISTORY_CLOSE_BTN).first
+        expect(close).to_be_visible(timeout=self.DEFAULT_MS)
+        close.click()
+        expect(self._loc(_HISTORY_DIALOG).first).to_be_hidden(timeout=self.DEFAULT_MS)
+        log.info("Full History dialog closed")
+
+    def verify_full_history_status_tooltips(
+        self, expected: Mapping[str, str]
+    ) -> None:
+        """Hover each Full History status label and match expected tooltip copy.
+
+        History labels are uppercase in the UI; they are mapped to expected keys
+        case-insensitively. Unknown labels fail. Caller supplies the oracle
+        (typically SR_STATUS_DESCRIPTIONS).
+        """
+        if not expected:
+            raise AssertionError("verify_full_history_status_tooltips: expected is required")
+        statuses = self._loc(_HISTORY_ITEM_STATUS)
+        count = statuses.count()
+        if count == 0:
+            raise AssertionError(
+                "verify_full_history_status_tooltips: no history status elements found"
+            )
+        for i in range(count):
+            el = statuses.nth(i)
+            display = (el.inner_text() or "").strip()
+            if not display:
+                continue
+            key = next(
+                (k for k in expected if k.lower() == display.lower()),
+                None,
+            )
+            if key is None:
+                raise AssertionError(
+                    "verify_full_history_status_tooltips: no expected tooltip "
+                    f"configured for status label: {display}"
+                )
+            verify_tooltip_on_hover_page(self, el, expected[key])
+            log.info("Full History tooltip %s (%s)", display, key)
+
     def click_progress_bar_section_d(self) -> None:
         """Jump to Section D and wait for the targeted delivery date field."""
         self._loc(_PROGRESS_D).first.click()
@@ -348,23 +421,45 @@ class SubmissionRequestFormPage(BasePage):
         self.page.wait_for_timeout(2000)
         log.info("Review decision confirmed")
 
-    def _confirm_return_request_modal(self) -> None:
-        """CRDCDH-4007: Return request to user — confirm-only modal, no review comment."""
+    def _return_request_dialog(self) -> Locator:
+        """CRDCDH-4007 GenericDialog titled Return request to user."""
+        return self.page.get_by_role("dialog").filter(
+            has=self.page.get_by_text(SR_RETURN_REQUEST_MODAL_TITLE, exact=True)
+        )
+
+    def _open_return_request_modal_on_review(self) -> None:
+        """Click Return request to user on Review; wait for confirm-only modal (no comment)."""
         return_btn = self.page.get_by_role("button", name=SR_RETURN_REQUEST_BTN_LABEL)
         return_btn.scroll_into_view_if_needed()
         expect(return_btn).to_be_visible(timeout=self.DEFAULT_MS)
         return_btn.click()
-
-        dialog = self.page.get_by_role("dialog").filter(
-            has=self.page.get_by_text(SR_RETURN_REQUEST_MODAL_TITLE, exact=True)
-        )
+        dialog = self._return_request_dialog()
         expect(dialog).to_be_visible(timeout=self.DEFAULT_MS)
         expect(dialog).to_contain_text(SR_RETURN_REQUEST_MODAL_BODY)
         expect(dialog.locator(_REVIEW_COMMENT_TESTID)).to_have_count(0)
+        log.info("Return request to user dialog is open")
 
+    def open_return_request_to_user_dialog(self, study_name: str) -> None:
+        """Fed Lead: list → Review → open Return request to user (does not Confirm or Cancel)."""
+        self._open_submission_request_review(study_name)
+        self._open_return_request_modal_on_review()
+
+    def cancel_return_request_to_user_dialog(self) -> None:
+        """Click Cancel on the open CRDCDH-4007 return-to-user dialog and wait for it to close."""
+        dialog = self._return_request_dialog()
+        cancel = self._loc(_INQUIRE_CANCEL_BTN).first
+        expect(cancel).to_be_visible(timeout=self.DEFAULT_MS)
+        cancel.click()
+        expect(dialog).to_be_hidden(timeout=self.DEFAULT_MS)
+        log.info("Return request to user canceled")
+
+    def confirm_return_request_to_user_dialog(self) -> None:
+        """Click Confirm on the open CRDCDH-4007 return-to-user dialog and wait for it to close."""
+        dialog = self._return_request_dialog()
         confirm = dialog.get_by_role("button", name="Confirm")
         expect(confirm).to_be_visible(timeout=self.DEFAULT_MS)
         confirm.click()
+        expect(dialog).to_be_hidden(timeout=self.DEFAULT_MS)
         self.page.wait_for_timeout(2000)
         log.info("Return request to user confirmed (CRDCDH-4007)")
 
@@ -377,8 +472,9 @@ class SubmissionRequestFormPage(BasePage):
         log.info("Opened Review section via progress bar")
 
     def return_request_to_user(self) -> None:
-        """Fed Lead: Return request to user on Review (CRDCDH-4007 confirm modal)."""
-        self._confirm_return_request_modal()
+        """Fed Lead on Review: open Return request to user and Confirm (CRDCDH-4007)."""
+        self._open_return_request_modal_on_review()
+        self.confirm_return_request_to_user_dialog()
 
     def is_submit_button_visible(self, *, timeout_ms: int = 40_000) -> bool:
         """True when Submit is visible on the questionnaire (PBAC submission_request:submit)."""
@@ -419,6 +515,36 @@ class SubmissionRequestFormPage(BasePage):
         dest = _DOWNLOAD_DIR / suggested
         download.save_as(dest)
         log.info("Exported SR form: %s", dest)
+        return dest
+
+    def download_submission_request_pdf(self, *, timeout_s: float = 60) -> Path:
+        """Open Review, download the SR PDF, save under test-results/downloads/.
+
+        Hub mounts Download PDF on Review only. Fails if the export-error snackbar
+        appears or the filename does not start with CRDCSubmissionPortal-Request-.
+        """
+        self.click_review_progress_bar()
+        btn = self._loc(_DOWNLOAD_PDF_BTN).first
+        btn.wait_for(state="visible", timeout=20_000)
+        _DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
+            btn.click()
+        snack = self._loc(_SNACKBAR).first
+        if snack.is_visible():
+            snack_text = (snack.inner_text() or "").strip()
+            if "error occurred while exporting" in snack_text.lower():
+                raise AssertionError(
+                    f"download_submission_request_pdf: export error snackbar: {snack_text}"
+                )
+        download = download_info.value
+        suggested = download.suggested_filename or "CRDCSubmissionPortal-Request-export.pdf"
+        if not suggested.startswith("CRDCSubmissionPortal-Request-"):
+            raise AssertionError(
+                f"download_submission_request_pdf: unexpected filename {suggested!r}"
+            )
+        dest = _DOWNLOAD_DIR / suggested
+        download.save_as(dest)
+        log.info("Downloaded SR PDF: %s", dest)
         return dest
 
     def import_form_excel(self, path: Path) -> None:
@@ -1162,9 +1288,9 @@ class SubmissionRequestFormPage(BasePage):
         self._list_page().open_submission_request_form_for_study(study_name, list_status)
 
     def inquire_submission_request(self, study_name: str) -> None:
-        """Fed Lead: list → Review → Return request to user (CRDCDH-4007, no comment)."""
-        self._open_submission_request_review(study_name)
-        self.return_request_to_user()
+        """Fed Lead: list → Review → Return request to user Confirm (CRDCDH-4007, no comment)."""
+        self.open_return_request_to_user_dialog(study_name)
+        self.confirm_return_request_to_user_dialog()
 
     def approve_submission_request(
         self, study_name: str, approval_comment: str | None = None
