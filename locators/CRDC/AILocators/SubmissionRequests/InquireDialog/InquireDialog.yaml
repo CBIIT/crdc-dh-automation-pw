@@ -1,6 +1,7 @@
 # CRDC/AILocators/SubmissionRequests/InquireDialog
 # CRDCDH-4007: confirm-only "Return request to user" modal (no comment field in flow).
 
+Cancel-Btn: "//*[@role='dialog' and .//*[normalize-space(.)='Return request to user']]//button[normalize-space(.)='Cancel']"
 ConfirmInquire-Btn: "//*[@role='dialog']//button[normalize-space(.)='Confirm']"
 # Legacy Katalon path; not used by Playwright inquire after CRDCDH-4007.
 ReviewComment-TxtBx: "//*[@data-testid='review-comment']/div[@role='textbox']"

@@ -1,3 +1,4 @@
 # CRDC/AILocators/SubmissionRequests/Form/ExportForm
 
 ExportForm-Btn: "//*[@data-testid='export-application-excel-button']"
+DownloadPdf-Btn: "//*[@data-testid='export-submission-request-button']"

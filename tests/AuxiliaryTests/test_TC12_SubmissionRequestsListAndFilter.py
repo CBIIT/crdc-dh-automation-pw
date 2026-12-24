@@ -5,10 +5,12 @@
 Flow:
   1. Open Submission Requests from the header
   2. Check the list is up (container + Start a Submission Request button)
-  3. Filter: submitter name = the signed-in user, status New + In Progress
-  4. Assert at least one row, and every row matches the filters (status New or In Progress,
+  3. Default Status filter includes In Revision (CRDCDH-3840 / CRDCDH-563)
+  4. Filter: submitter name = the signed-in user, status New + In Progress
+  5. Assert at least one row, and every row matches the filters (status New or In Progress,
      submitter is the signed-in user), checked by column header
-  5. Reset filters
+  6. Reset filters
+  7. Fed Lead: same default In Revision on the list filter
 """
 
 from __future__ import annotations
@@ -18,13 +20,19 @@ import logging
 import pytest
 from playwright.sync_api import expect
 
+from crdc_pw.auth import switch_user
 from crdc_pw.hub import Hub
 from crdc_pw.pages.header import HeaderPage
 from crdc_pw.pages.submission_requests_list import SubmissionRequestsListPage
 
 log = logging.getLogger("crdc_pw.tc12")
 
-pytestmark = [pytest.mark.CRDC_Auxiliary, pytest.mark.CRDC_Smoke, pytest.mark.CRDC_Parallel]
+pytestmark = [
+    pytest.mark.CRDC_Auxiliary,
+    pytest.mark.CRDC_Smoke,
+    pytest.mark.CRDC_Regression,
+    pytest.mark.CRDC_Parallel,
+]
 
 @pytest.mark.parametrize("hub", ["Submitter"], indirect=True)
 def test_TC12_SubmissionRequestsListAndFilter(hub: Hub) -> None:
@@ -38,6 +46,9 @@ def test_TC12_SubmissionRequestsListAndFilter(hub: Hub) -> None:
     expect(sr_list.start_button).to_be_visible()
     rows = len(sr_list.read_table_rows())
     log.info("Assert Submission Requests: container and Start button visible (rows=%s)", rows)
+
+    # 2b. Default Status filter includes In Revision (CRDCDH-3840 / CRDCDH-563)
+    sr_list.assert_default_status_filter_includes(["In Revision"])
 
     # 3. Filter to the signed-in user's New / In Progress requests (Katalon getProfileName)
     submitter = HeaderPage(hub).username()
@@ -71,5 +82,10 @@ def test_TC12_SubmissionRequestsListAndFilter(hub: Hub) -> None:
 
     # 5. Clear filters
     sr_list.reset_submission_requests_filters()
+
+    # 6. Fed Lead default Status filter also includes In Revision
+    switch_user(hub, "Fedlead")
+    sr_list.open()
+    sr_list.assert_default_status_filter_includes(["In Revision"])
 
     log.info("PASS TC12: Submission Requests list filtered and reset as %s", hub.role)
