@@ -87,6 +87,7 @@ def test_TC03_CRDCDH_3948_InRevision_SaveRequiresNewContent(hub: Hub) -> None:
 
     # Step 2b: Full History In Revision tooltip (CRDCDH-563) and Download PDF.
     form.open_full_history_dialog()
+    form.assert_full_history_contains_status("In Revision")
     form.verify_full_history_status_tooltips(SR_STATUS_DESCRIPTIONS)
     form.close_full_history_dialog()
     form.download_submission_request_pdf()

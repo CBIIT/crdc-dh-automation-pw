@@ -338,6 +338,28 @@ class SubmissionRequestFormPage(BasePage):
         expect(self._loc(_HISTORY_DIALOG).first).to_be_hidden(timeout=self.DEFAULT_MS)
         log.info("Full History dialog closed")
 
+    def assert_full_history_contains_status(self, status: str) -> None:
+        """Fail unless Full History lists a status label matching status (case-insensitive)."""
+        needle = (status or "").strip()
+        if not needle:
+            raise AssertionError("assert_full_history_contains_status: status is required")
+        statuses = self._loc(_HISTORY_ITEM_STATUS)
+        count = statuses.count()
+        if count == 0:
+            raise AssertionError(
+                "assert_full_history_contains_status: no history status elements found"
+            )
+        labels: list[str] = []
+        for i in range(count):
+            display = (statuses.nth(i).inner_text() or "").strip()
+            if display:
+                labels.append(display)
+        if not any(label.lower() == needle.lower() for label in labels):
+            raise AssertionError(
+                f"assert_full_history_contains_status: missing {needle!r}; history={labels}"
+            )
+        log.info("Full History contains %s (labels=%s)", needle, labels)
+
     def verify_full_history_status_tooltips(
         self, expected: Mapping[str, str]
     ) -> None:
