@@ -1,6 +1,8 @@
 # CRDC/AILocators/SubmissionRequests/StatusBar
 
 FullHistory-Btn: "//*[@id='status-bar-full-history-button']"
+History-Dialog: "//*[@data-testid='status-bar-history-dialog']"
+History-Item-Status: "//*[@data-testid='status-bar-history-dialog']//*[contains(@data-testid,'history-item-') and contains(@data-testid,'-status')]"
 LastUpdated-Lbl: "//*[@data-testid='status-bar-last-updated']"
 Status-Icon: "//*[@data-testid='status-bar-icon']"
 Status-Lbl: "//*[@data-testid='status-bar-status']"
