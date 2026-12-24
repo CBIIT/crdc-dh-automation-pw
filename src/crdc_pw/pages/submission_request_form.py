@@ -542,23 +542,40 @@ class SubmissionRequestFormPage(BasePage):
     def download_submission_request_pdf(self, *, timeout_s: float = 60) -> Path:
         """Open Review, download the SR PDF, save under test-results/downloads/.
 
-        Hub mounts Download PDF on Review only. Fails if the export-error snackbar
-        appears or the filename does not start with CRDCSubmissionPortal-Request-.
+        Hub mounts Download PDF on Review only. Same order as Katalon
+        downloadSubmissionRequestPdf: click, fail on the export-error snackbar if it
+        appears, then wait for the PDF. Filename must start with
+        CRDCSubmissionPortal-Request-.
         """
         self.click_review_progress_bar()
         btn = self._loc(_DOWNLOAD_PDF_BTN).first
         btn.wait_for(state="visible", timeout=20_000)
         _DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        with self.page.expect_download(timeout=timeout_s * 1000) as download_info:
-            btn.click()
+        received: list[Any] = []
+
+        def _on_download(download: Any) -> None:
+            received.append(download)
+
+        # Listen before click so a fast download is not missed during the snackbar peek.
+        self.page.once("download", _on_download)
+        btn.click()
         snack = self._loc(_SNACKBAR).first
-        if snack.is_visible():
-            snack_text = (snack.inner_text() or "").strip()
-            if "error occurred while exporting" in snack_text.lower():
+        deadline = time.monotonic() + timeout_s
+        while True:
+            if received:
+                break
+            if snack.is_visible():
+                snack_text = (snack.inner_text() or "").strip()
+                if "error occurred while exporting" in snack_text.lower():
+                    raise AssertionError(
+                        f"download_submission_request_pdf: export error snackbar: {snack_text}"
+                    )
+            if time.monotonic() >= deadline:
                 raise AssertionError(
-                    f"download_submission_request_pdf: export error snackbar: {snack_text}"
+                    "download_submission_request_pdf: no exported PDF under Downloads"
                 )
-        download = download_info.value
+            self.page.wait_for_timeout(200)
+        download = received[0]
         suggested = download.suggested_filename or "CRDCSubmissionPortal-Request-export.pdf"
         if not suggested.startswith("CRDCSubmissionPortal-Request-"):
             raise AssertionError(
