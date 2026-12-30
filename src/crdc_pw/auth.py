@@ -40,6 +40,9 @@ log = logging.getLogger("crdc_pw.auth")
 
 OTP_MAX_ATTEMPTS = 6  # Katalon used 6; TOTP changes every 30s
 SESSION_MAX_ATTEMPTS = 3  # Fresh cookies when Login.gov reports another browser
+# After submit, Katalon waits 5s for Grant then retries. Stay a bit longer for a slow
+# Grant, but do not sit 60s on a rejected code (QA2 Smoke + local PW share TOTP).
+POST_OTP_GRANT_TIMEOUT_MS = 15_000
 
 
 def _auth_hub(page: Page, locators: LocatorLoader, settings: Settings) -> Hub:
@@ -55,7 +58,7 @@ VIEWPORT: ViewportSize = {"width": 1920, "height": 1080}
 _LOCK_TIMEOUT_S = 300
 _validated: set[str] = set()
 OTP_RETRY_WAIT_MS = 30_000
-LOGIN_GOV_STEP_TIMEOUT_MS = 60_000  # Grant can lag 30s+ on a slow Hub
+LOGIN_GOV_STEP_TIMEOUT_MS = 60_000  # After password: OTP or Grant can lag on a slow Hub
 
 
 class LoginSession:
@@ -111,7 +114,12 @@ class LoginSession:
         self.page.context.clear_cookies()
 
     def login_otp(self, role: str) -> None:
-        """Full Login.gov path for one role (Admin, Fedlead, ...). Fixture and switch_user only."""
+        """Full Login.gov path for one role (Admin, Fedlead, ...). Fixture and switch_user only.
+
+        After OTP submit, wait a short window for Grant/Hub. If it does not appear
+        (rejected TOTP, often another suite using the same Login.gov user), wait 30s
+        and try a new code — same as Katalon Login.loginToCrdcOtp.
+        """
         creds = self.settings.role(role)
         if not creds.is_complete():
             raise ValueError(
@@ -196,12 +204,31 @@ class LoginSession:
 
                 code = totp_now(creds.secret)
                 self.login_page.submit_otp(code)
-                log.info("Login %s: submitted OTP, waiting for Grant or Hub (up to 60s)", role)
+                log.info(
+                    "Login %s: submitted OTP, waiting for Grant or Hub (up to %.0fs)",
+                    role,
+                    POST_OTP_GRANT_TIMEOUT_MS / 1000,
+                )
                 self.login_page.maybe_agree_nih_info_request()
                 try:
-                    post_otp = self.login_page.wait_for_any(POST_OTP_STEPS, LOGIN_GOV_STEP_TIMEOUT_MS)
+                    post_otp = self.login_page.wait_for_any(
+                        POST_OTP_STEPS, POST_OTP_GRANT_TIMEOUT_MS
+                    )
                 except PlaywrightTimeoutError:
-                    log.error("Login %s: after OTP, Grant/Hub not seen (url=%s)", role, self.page.url)
+                    log.info(
+                        "Login %s: after OTP, Grant/Hub not seen (url=%s); likely OTP failed",
+                        role,
+                        self.page.url,
+                    )
+                    if attempt < OTP_MAX_ATTEMPTS - 1:
+                        log.info(
+                            "Login %s: waiting 30s before OTP retry (%s of %s)",
+                            role,
+                            attempt + 1,
+                            OTP_MAX_ATTEMPTS,
+                        )
+                        self.page.wait_for_timeout(OTP_RETRY_WAIT_MS)
+                        continue
                     raise
                 log.info("Login %s: after OTP, saw %s", role, _step_name(post_otp))
                 if self._finish_if_hub_or_grant(post_otp):

@@ -57,6 +57,16 @@ def test_post_password_retry_watches_email_after_first_attempt() -> None:
 
 
 @pytest.mark.unit
+def test_post_otp_steps_do_not_include_otp_field() -> None:
+    """Rejected TOTP leaves the authenticator field up. Counting that as success would
+    skip Grant. Timeout then 30s retry is the Katalon Grant-missing path.
+    """
+    from crdc_pw.pages.login import OTP
+
+    assert OTP not in POST_OTP_STEPS
+
+
+@pytest.mark.unit
 def test_storage_state_path_uses_profile_and_role() -> None:
     """Saved sessions live under auth/<profile>/<Role>.json next to the lock file."""
     settings = Settings(profile="qa", base_url="https://example.invalid/", config_path=Path("unused"))
