@@ -573,11 +573,19 @@ class DataSubmissionDetailPage(BasePage):
         """Poll Upload Activities Metadata Status until it is present and not Uploading.
 
         Empty means the row is not ready yet. Does not refresh. Used by upload_folder and
-        click_validate instead of waiting for any page text Uploading.
+        click_validate instead of waiting for any page text Uploading. If the visible
+        GenericTable is not Upload Activities (no Batch Type/Status), skip: ingest already
+        finished in upload_folder and this table cannot show a Metadata row.
         """
         deadline = time.monotonic() + timeout_ms / 1000
         last_status = ""
         while time.monotonic() < deadline:
+            ua_table = self._visible_table_is_upload_activities()
+            if ua_table is False:
+                log.info(
+                    "waitForMetadataBatchNotUploading: visible table has no Batch Type/Status; skip wait"
+                )
+                return ""
             last_status = self._latest_metadata_batch_status()
             if last_status and last_status.lower() != "uploading":
                 log.info("waitForMetadataBatchNotUploading: Metadata batch status=%r", last_status)
@@ -592,6 +600,24 @@ class DataSubmissionDetailPage(BasePage):
             f"waitForMetadataBatchNotUploading: Metadata batch still {last_status!r} "
             f"after {timeout_ms / 1000:.0f}s"
         )
+
+    def _visible_table_is_upload_activities(self) -> bool | None:
+        """True when the visible GenericTable looks like Upload Activities.
+
+        Status plus Batch Type or File Count. False on another tab. None when headers
+        are not readable yet. Type alone is not enough: Data View also has a type column.
+        """
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            if not headers or not any(headers):
+                return None
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            batch_type_i = self._first_header_index(headers, ("Batch Type",))
+            file_count_i = self._first_header_index(headers, _UA_FILE_COUNT_HEADERS)
+            return status_i >= 0 and (batch_type_i >= 0 or file_count_i >= 0)
+        except Exception as exc:
+            log.info("visible Upload Activities table unread: %s", exc)
+            return None
 
     def _latest_metadata_batch_status(self) -> str:
         """Status of the first Metadata row in Upload Activities (newest first), or empty."""
