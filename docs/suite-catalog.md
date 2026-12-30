@@ -138,7 +138,7 @@ pytest tests/SuiteSetup/test_EnableAllPermissions.py
 
 ## `CRDC_DSFlow` and `CRDC_DataFileUpload`
 
-`tests/DataSubmissions/GC/`. DSFlow collects **13 of 15** Katalon cases. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
+`tests/DataSubmissions/GC/`. DSFlow collects **14 of 15** Katalon cases. Data File Upload is **15** cases on the marker (Katalon DFU 13 plus TC28 unicode and TC29 zip).
 
 ```bash
 pytest -m CRDC_DSFlow
@@ -178,6 +178,7 @@ pytest -m CRDC_DataFileUpload
 | `CRDCDH-3027/test_TC29_…VerifyZipDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-2765/test_TC28_…VerifyUnicodeDataFileUploadViaCLI.py` | DataFileUpload, Regression |
 | `CRDCDH-3026/test_TC201_…VerifyDataExplorerMetadataView.py` | Smoke, DSFlow |
+| `CRDCDH-3026/test_TC202_VerifyDataExplorerStudyListVsMongo.py` | DSFlow, Regression (Admin, serial; skips without Mongo configuration) |
 
 ---
 

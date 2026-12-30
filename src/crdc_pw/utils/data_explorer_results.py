@@ -1,4 +1,4 @@
-"""Expected-TSV oracle for the Data Explorer study view (Katalon DataExplorer keywords).
+"""Compare the Data Explorer study list with MongoDB and the study view with expected TSVs.
 
 Reads InputFiles/CRDC/MetadataData/<tc>/<node>.tsv (or <tc>/Metadata/<node>.tsv) and diffs it
 with the table the study view shows. Pages read; this module does not click Hub.
@@ -6,9 +6,33 @@ with the table the study view shows. Pages read; this module does not click Hub.
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from crdc_pw.utils.validation_results import metadata_dir, node_from_filename, read_tsv_lines
+
+
+def diff_study_list(
+    documents: Iterable[Mapping[str, str | None]], studies: list[tuple[str, str]]
+) -> list[str]:
+    """Compare unique Mongo name/abbreviation pairs with all UI rows, regardless of order."""
+    expected = {
+        ((doc.get("studyName") or "").strip(), (doc.get("studyAbbreviation") or "").strip())
+        for doc in documents
+    }
+    actual = Counter(studies)
+    problems = []
+    if len(studies) != len(expected):
+        problems.append(f"Study count: Mongo {len(expected)}, UI {len(studies)}")
+    for label, pairs in (
+        ("Missing from UI", expected - actual.keys()),
+        ("Unexpected in UI", actual.keys() - expected),
+        ("Duplicate in UI", {pair for pair, count in actual.items() if count > 1}),
+    ):
+        if pairs:
+            problems.append(f"{label}: {sorted(pairs)}")
+    return problems
 
 
 def find_expected_data_explorer_tsv(tc_name: str, node: str, root: Path | None = None) -> Path | None:
