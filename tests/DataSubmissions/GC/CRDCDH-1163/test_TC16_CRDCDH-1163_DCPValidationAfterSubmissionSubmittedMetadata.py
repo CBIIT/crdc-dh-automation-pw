@@ -5,7 +5,7 @@ No ValidationReport (Katalon generateValidationReport omitted in Playwright port
 
 Flow:
   1. Submitter creates a New GC metadata-only submission (ATS study), uploads a unique
-     program.tsv, validates and submits it
+     program.tsv, validates and submits it (Confirm waits until status is Submitted)
   2. Dcp opens that submission by id: status is Submitted, Validate is still enabled,
      Validation Type is Metadata, Validation Target is All Uploaded Data, and
      New Uploaded Data is not selected

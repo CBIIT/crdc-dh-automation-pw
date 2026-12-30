@@ -84,6 +84,11 @@ SR_STATUS_DESCRIPTIONS: dict[str, str] = {
     ),
 }
 
+# Katalon verifyFullHistoryContainsStatus: poll then refresh if history[] lags the status bar.
+_FULL_HISTORY_WAIT_S = 30.0
+_FULL_HISTORY_POLL_MS = 2_000
+_FULL_HISTORY_STATUS_AFTER_RELOAD_MS = 40_000
+
 _DEFAULT_APPROVAL_COMMENT = "Automated test approval - CRDC submission request."
 
 _STATUS_LBL = "CRDC/AILocators/SubmissionRequests/StatusBar/Status-Lbl"
@@ -338,27 +343,65 @@ class SubmissionRequestFormPage(BasePage):
         expect(self._loc(_HISTORY_DIALOG).first).to_be_hidden(timeout=self.DEFAULT_MS)
         log.info("Full History dialog closed")
 
-    def assert_full_history_contains_status(self, status: str) -> None:
-        """Fail unless Full History lists a status label matching status (case-insensitive)."""
+    def assert_full_history_contains_status(
+        self, status: str, *, wait_s: float = _FULL_HISTORY_WAIT_S
+    ) -> None:
+        """Fail unless Full History lists a status label matching status (case-insensitive).
+
+        Status bar can show IN REVISION before getApplication.history includes that row.
+        Poll up to wait_s; on miss, close the dialog, reload the form, and reopen Full History.
+        """
         needle = (status or "").strip()
         if not needle:
             raise AssertionError("assert_full_history_contains_status: status is required")
+        effective = wait_s if wait_s > 0 else _FULL_HISTORY_WAIT_S
+        deadline = time.monotonic() + effective
+        first_pass = True
+        last_labels: list[str] = []
+        while time.monotonic() < deadline:
+            if not first_pass:
+                self._reload_full_history_dialog()
+            first_pass = False
+            last_labels = self._read_full_history_status_labels()
+            if any(label.lower() == needle.lower() for label in last_labels):
+                log.info("Full History contains %s (labels=%s)", needle, last_labels)
+                return
+            log.info(
+                "assert_full_history_contains_status: actual %s, waiting for %r",
+                last_labels,
+                needle,
+            )
+            remaining_ms = max(0, (deadline - time.monotonic()) * 1000)
+            if remaining_ms <= 0:
+                break
+            self.page.wait_for_timeout(min(_FULL_HISTORY_POLL_MS, remaining_ms))
+        raise AssertionError(
+            f"assert_full_history_contains_status: missing {needle!r}; history={last_labels}"
+        )
+
+    def _read_full_history_status_labels(self) -> list[str]:
+        """Status labels currently shown in the Full History dialog."""
         statuses = self._loc(_HISTORY_ITEM_STATUS)
-        count = statuses.count()
-        if count == 0:
-            raise AssertionError(
-                "assert_full_history_contains_status: no history status elements found"
-            )
         labels: list[str] = []
-        for i in range(count):
-            display = (statuses.nth(i).inner_text() or "").strip()
-            if display:
-                labels.append(display)
-        if not any(label.lower() == needle.lower() for label in labels):
-            raise AssertionError(
-                f"assert_full_history_contains_status: missing {needle!r}; history={labels}"
-            )
-        log.info("Full History contains %s (labels=%s)", needle, labels)
+        try:
+            for i in range(statuses.count()):
+                display = (statuses.nth(i).inner_text() or "").strip()
+                if display:
+                    labels.append(display)
+        except Exception as exc:
+            log.info("readFullHistoryStatusLabels: could not read history (%s)", exc)
+            return []
+        return labels
+
+    def _reload_full_history_dialog(self) -> None:
+        """Close Full History, reload the SR form, and reopen the dialog for a fresh getApplication."""
+        dialog = self._loc(_HISTORY_DIALOG).first
+        if dialog.is_visible():
+            self.close_full_history_dialog()
+        self.page.reload(wait_until="domcontentloaded")
+        self.wait_loading_spinner_gone()
+        expect(self.status_label.first).to_be_visible(timeout=_FULL_HISTORY_STATUS_AFTER_RELOAD_MS)
+        self.open_full_history_dialog()
 
     def verify_full_history_status_tooltips(
         self, expected: Mapping[str, str]

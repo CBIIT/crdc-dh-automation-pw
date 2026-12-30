@@ -130,8 +130,13 @@ VALIDATION_TARGET_NEW = (
 SUMMARY_COLLABORATORS_BTN = "CRDC/AILocators/DataSubmissions/Detail/Summary/Collaborators-Btn"
 SUMMARY_HEADER_ROOT = "CRDC/AILocators/DataSubmissions/Detail/Summary/SummaryHeader-Root"
 _TRUNCATED = 15
-# Katalon uploadFolder waits up to 180s for Uploading-Text to disappear.
+# Katalon waitForMetadataBatchNotUploading: Metadata row Status, not leftover Uploading text.
 _UPLOAD_MS = 180_000
+_METADATA_STATUS_POLL_MS = 2_000
+# Katalon clickSeeDetailsForSubmittedId polls until the target id is in the VR table.
+_SEE_DETAILS_WAIT_MS = 30_000
+# Katalon 1163 TC16: wait until Status is Submitted after Confirm.
+_SUBMITTED_AFTER_CONFIRM_MS = 60_000
 # CLI batches can stay Uploading after the CLI process exits (Katalon waitForUploadActivitiesTableNoUploading).
 _UA_NO_UPLOADING_MS = 120_000
 # Katalon selectValidationTypeBoth: waitUntilNoBatchUploading(180, 10).
@@ -537,7 +542,7 @@ class DataSubmissionDetailPage(BasePage):
         return "concat(" + ", \"'\", ".join(f"'{p}'" for p in parts) + ")"
 
     def upload_folder(self, tc_name: str, root: Path | None = None) -> None:
-        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until Uploading is gone (up to 180s; skips expected-ValidationResults)."""
+        """Choose every top-level TSV in MetadataData/<tcName>, Upload, and wait until the Metadata batch Status is not Uploading (up to 180s; skips expected-ValidationResults)."""
         files, _nodes = list_tsv_files_and_nodes_for_tc(tc_name, root=root or repo_root())
         if not files:
             return
@@ -545,12 +550,7 @@ class DataSubmissionDetailPage(BasePage):
         chooser.wait_for(state="attached")
         chooser.set_input_files([str(path) for path in files])
         self._loc(UPLOAD).click()
-        uploading = self._loc(UPLOADING).first
-        try:
-            uploading.wait_for(state="visible", timeout=self.PROBE_MS)
-        except PlaywrightTimeoutError:
-            pass
-        uploading.wait_for(state="hidden", timeout=_UPLOAD_MS)
+        self._wait_for_metadata_batch_not_uploading(_UPLOAD_MS)
         log.info("Upload finished for %s (%s files)", tc_name, len(files))
 
     def select_validation_type_both(self) -> None:
@@ -568,6 +568,56 @@ class DataSubmissionDetailPage(BasePage):
         btn.click()
         assert_button_selected(self.validation_type_both_radio, True)
         log.info("Validation Type Both is selected")
+
+    def _wait_for_metadata_batch_not_uploading(self, timeout_ms: int = _UPLOAD_MS) -> str:
+        """Poll Upload Activities Metadata Status until it is present and not Uploading.
+
+        Empty means the row is not ready yet. Does not refresh. Used by upload_folder and
+        click_validate instead of waiting for any page text Uploading. If the visible
+        GenericTable is not Upload Activities (no Batch Type/Status), skip: ingest already
+        finished in upload_folder and this table cannot show a Metadata row.
+        """
+        deadline = time.monotonic() + timeout_ms / 1000
+        last_status = ""
+        while time.monotonic() < deadline:
+            ua_table = self._visible_table_is_upload_activities()
+            if ua_table is False:
+                log.info(
+                    "waitForMetadataBatchNotUploading: visible table has no Batch Type/Status; skip wait"
+                )
+                return ""
+            last_status = self._latest_metadata_batch_status()
+            if last_status and last_status.lower() != "uploading":
+                log.info("waitForMetadataBatchNotUploading: Metadata batch status=%r", last_status)
+                return last_status
+            log.info(
+                "waitForMetadataBatchNotUploading: actual %r, waiting for Metadata Status not Uploading",
+                last_status,
+            )
+            remaining_ms = max(0, (deadline - time.monotonic()) * 1000)
+            self.page.wait_for_timeout(min(_METADATA_STATUS_POLL_MS, remaining_ms or 1))
+        raise AssertionError(
+            f"waitForMetadataBatchNotUploading: Metadata batch still {last_status!r} "
+            f"after {timeout_ms / 1000:.0f}s"
+        )
+
+    def _visible_table_is_upload_activities(self) -> bool | None:
+        """True when the visible GenericTable looks like Upload Activities.
+
+        Status plus Batch Type or File Count. False on another tab. None when headers
+        are not readable yet. Type alone is not enough: Data View also has a type column.
+        """
+        try:
+            headers = [" ".join(text.split()) for text in self._loc(VR_HEADERS).all_inner_texts()]
+            if not headers or not any(headers):
+                return None
+            status_i = self._first_header_index(headers, _UA_STATUS_HEADERS)
+            batch_type_i = self._first_header_index(headers, ("Batch Type",))
+            file_count_i = self._first_header_index(headers, _UA_FILE_COUNT_HEADERS)
+            return status_i >= 0 and (batch_type_i >= 0 or file_count_i >= 0)
+        except Exception as exc:
+            log.info("visible Upload Activities table unread: %s", exc)
+            return None
 
     def _latest_metadata_batch_status(self) -> str:
         """Status of the first Metadata row in Upload Activities (newest first), or empty."""
@@ -616,12 +666,13 @@ class DataSubmissionDetailPage(BasePage):
     def click_validate(self) -> None:
         """Click Validate and wait until it is enabled again (validation finished).
 
-        upload_folder already waited up to 180s for Uploading. A Failed Metadata batch
-        stops here so a dead ingest does not sit on Validate. After click, Hub sets the
-        same data-testid button to Validating... (disabled). Wait for that label, then
+        Wait until the Upload Activities Metadata row is not Uploading (upload_folder
+        already did; upload_metadata_file does not). A Failed Metadata batch stops here
+        so a dead ingest does not sit on Validate. After click, Hub sets the same
+        data-testid button to Validating... (disabled). Wait for that label, then
         VALIDATE_MS (5 minutes) for Validate enabled again.
         """
-        batch_status = self._latest_metadata_batch_status()
+        batch_status = self._wait_for_metadata_batch_not_uploading(_UPLOAD_MS)
         log.info("click_validate: latest Metadata batch status=%r", batch_status)
         if batch_status.lower() == "failed":
             raise AssertionError(
@@ -672,7 +723,7 @@ class DataSubmissionDetailPage(BasePage):
         raise AssertionError("Validate did not become enabled after metadata upload")
 
     def click_submit_for_review(self) -> None:
-        """Submit → confirm dialog Yes → wait for dialog to close (do not wait on detached Yes button)."""
+        """Submit → confirm dialog Yes → wait until status is Submitted (do not wait on detached Yes button)."""
         submit = self._loc(_ACTION_SUBMIT).first
         log.info("DS PBAC: waiting for Submit action")
         submit.wait_for(state="visible", timeout=30_000)
@@ -687,6 +738,8 @@ class DataSubmissionDetailPage(BasePage):
         yes_btn.click()
         log.info("DS PBAC: waiting for submit dialog to close")
         dialog.wait_for(state="hidden", timeout=30_000)
+        log.info("DS PBAC: waiting for status Submitted after Confirm")
+        expect(self.status_label.first).to_have_text("Submitted", timeout=_SUBMITTED_AFTER_CONFIRM_MS)
 
     def click_release_confirmation_yes(self) -> None:
         """After Release, click the primary Yes on the confirmation dialog (Katalon SubmitYes-Btn parity)."""
@@ -1016,27 +1069,57 @@ class DataSubmissionDetailPage(BasePage):
             )
 
     def click_see_details_for_submitted_id(self, submitted_identifier: str) -> None:
-        """Open See details on the VR row whose Submitted Identifier matches (case-insensitive)."""
+        """Open See details on the VR row whose Submitted Identifier matches (case-insensitive).
+
+        Filter re-render can leave the previous node's rows; wait up to 30s until the
+        target id is in the table (not only until the table is non-empty).
+        """
         target = (submitted_identifier or "").strip()
         if not target:
             raise RuntimeError("click_see_details_for_submitted_id: empty submitted identifier")
-        header_names = [(el.inner_text() or "").strip() for el in self._loc(VR_HEADERS).all()]
-        idx_submitted = _header_index(header_names, "Submitted Identifier")
-        if idx_submitted < 0:
-            raise RuntimeError(
-                f"click_see_details_for_submitted_id: Submitted Identifier column not found. Headers: {header_names}"
-            )
-        rows = self._loc(VR_ROW)
+        deadline = time.monotonic() + _SEE_DETAILS_WAIT_MS / 1000
+        last_seen: list[str] = []
         matching: Locator | None = None
-        for i in range(rows.count()):
-            cells = rows.nth(i).locator("td")
-            cell_text = self._cell_text(cells, idx_submitted)
-            if cell_text.strip().lower() == target.lower():
-                matching = rows.nth(i)
+        while time.monotonic() < deadline:
+            matching = None
+            try:
+                header_names = [
+                    (el.inner_text() or "").strip() for el in self._loc(VR_HEADERS).all()
+                ]
+                idx_submitted = _header_index(header_names, "Submitted Identifier")
+                if idx_submitted < 0:
+                    log.info(
+                        "click_see_details_for_submitted_id: Submitted Identifier column not ready; headers=%s",
+                        header_names,
+                    )
+                else:
+                    last_seen = []
+                    rows = self._loc(VR_ROW)
+                    for i in range(rows.count()):
+                        cell_text = self._cell_text(rows.nth(i).locator("td"), idx_submitted)
+                        if cell_text:
+                            last_seen.append(cell_text.strip())
+                        if cell_text.strip().lower() == target.lower():
+                            matching = rows.nth(i)
+                            break
+            except Exception as exc:
+                log.info("click_see_details_for_submitted_id: table not ready (%s)", exc)
+                matching = None
+            if matching is not None:
                 break
+            log.info(
+                "click_see_details_for_submitted_id: %r not in table yet; seen=%s",
+                target,
+                last_seen,
+            )
+            remaining_ms = max(0, (deadline - time.monotonic()) * 1000)
+            self.page.wait_for_timeout(min(2_000, remaining_ms or 1))
         if matching is None:
+            if not last_seen:
+                raise AssertionError("click_see_details_for_submitted_id: no table rows found")
             raise AssertionError(
-                f"click_see_details_for_submitted_id: no row with Submitted Identifier '{submitted_identifier}'"
+                f"click_see_details_for_submitted_id: no row with Submitted Identifier "
+                f"'{submitted_identifier}'; seen={last_seen}"
             )
         matching.locator("button").filter(has_text="See details").click()
         self._loc(ERR_DIALOG).wait_for(state="visible", timeout=10_000)
@@ -1382,12 +1465,29 @@ class DataSubmissionDetailPage(BasePage):
             boxes.nth(i).click()
 
     def delete_selected_and_confirm(self) -> None:
-        """Click Delete, wait for the shared dialog, confirm (Katalon clickDataViewDeleteAndConfirm)."""
+        """Click Delete, wait for the shared dialog, confirm (Katalon clickDataViewDeleteAndConfirm).
+
+        Delete can be enabled and the click still not mount delete-dialog. Retry up to 3 times,
+        5s each, same as Katalon.
+        """
         log.info("Data View: delete selected and confirm")
         delete = self._loc(_DV_DELETE)
         wait_for_button_stable(delete, enabled=True)
-        delete.first.click()
-        self._loc(_DV_DELETE_DIALOG).first.wait_for(state="visible")
+        dialog = self._loc(_DV_DELETE_DIALOG).first
+        opened = False
+        for attempt in range(1, 4):
+            delete.first.click()
+            try:
+                dialog.wait_for(state="visible", timeout=5_000)
+                opened = True
+                log.info("Data View delete dialog open after click attempt %s", attempt)
+                break
+            except PlaywrightTimeoutError:
+                log.info("Data View delete dialog not open after click attempt %s", attempt)
+        if not opened:
+            raise AssertionError(
+                "Element did not appear after 3 Delete clicks: //*[@data-testid='delete-dialog']"
+            )
         self._loc(_DV_DELETE_CONFIRM).first.click()
 
     def wait_deletion_done(self, timeout_s: float = 120) -> None:
