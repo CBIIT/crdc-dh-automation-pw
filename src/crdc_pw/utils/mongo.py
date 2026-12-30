@@ -1,8 +1,8 @@
-"""MongoDB / DocumentDB oracle (Katalon DatabaseUtils connect + findOne / countDocuments).
+"""MongoDB / DocumentDB oracle (Katalon DatabaseUtils find, count and aggregate).
 
 URI and database name come from the profile yaml (MongoUri, MongoDatabase).
 pymongo honors tlsCAFile on the URI; copy G_MongoUri from the Katalon profile as-is.
-Tests assert against find_one / count return values; this module does not verify.
+Tests assert against query results; this module does not verify.
 """
 
 from __future__ import annotations
@@ -17,6 +17,37 @@ from pymongo import MongoClient
 from crdc_pw.config import Settings
 
 log = logging.getLogger("crdc_pw.mongo")
+
+# MongoQueries.xlsx → Pipelines → ReleaseStudies. Keep the latest study record
+# even when its status is Deleted, matching the Katalon Data Explorer query.
+RELEASE_STUDIES: list[dict[str, Any]] = [
+    {"$match": {
+        "nodeType": "study",
+        "status": {"$in": ["Released", "Deleted"]},
+        "studyID": {"$exists": True},
+        "dataCommons": {"$in": ["CDS", "CTDC", "ICDC"]},
+    }},
+    {"$sort": {"updatedAt": 1}},
+    {"$group": {
+        "_id": "$studyID",
+        "submissionID": {"$last": "$_id"},
+        "status": {"$last": "$status"},
+        "updatedAt": {"$last": "$updatedAt"},
+        "dataCommons": {"$last": "$dataCommons"},
+    }},
+    {"$lookup": {"from": "approvedStudies", "localField": "_id", "foreignField": "_id", "as": "studyDetails"}},
+    {"$unwind": "$studyDetails"},
+    {"$project": {
+        "_id": 1,
+        "submissionID": 1,
+        "status": 1,
+        "updatedAt": 1,
+        "dataCommons": 1,
+        "studyName": "$studyDetails.studyName",
+        "studyAbbreviation": "$studyDetails.studyAbbreviation",
+    }},
+    {"$sort": {"studyAbbreviation": 1}},
+]
 
 
 def skip_if_mongo_unset(settings: Settings) -> None:
@@ -59,6 +90,12 @@ class Mongo:
         n = self._db[collection].count_documents(filt)
         log.info("count(%s) = %s", collection, n)
         return n
+
+    def aggregate(self, collection: str, pipeline: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Read all aggregation results before the client context closes."""
+        documents = list(self._db[collection].aggregate(pipeline))
+        log.info("aggregate(%s) returned %d documents", collection, len(documents))
+        return documents
 
     def count_data_records(self, submission_id: str) -> int:
         """How many dataRecords documents have this submissionID (Katalon verifyRecordsExistInMongoForSubmission)."""

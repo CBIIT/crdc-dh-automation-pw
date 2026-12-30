@@ -128,3 +128,34 @@ class DataExplorerListPage(BasePage):
         characters on screen.
         """
         return self._read_table_rows_full_text(self._loc(_LIST_ROW))
+
+    def read_all_study_rows(self) -> list[tuple[str, str]]:
+        """Read (name, abbreviation) pairs from the first page through the displayed total."""
+        shown = self.read_displayed_rows()
+        if shown is None:
+            raise AssertionError("Cannot read the Data Explorer study total")
+        total = shown.total
+        if total > 20:
+            self.change_rows_per_page(50)
+
+        studies: list[tuple[str, str]] = []
+        while True:
+            shown = self.read_displayed_rows()
+            if shown is None or shown.total != total:
+                raise AssertionError(f"Data Explorer total changed: expected {total}, got {shown}")
+            rows = self.read_table_rows()
+            if total == 0 and not rows:
+                return []
+            first, last = len(studies) + 1, len(studies) + len(rows)
+            if not rows or shown.first != first or shown.last != last or last > total:
+                raise AssertionError(
+                    f"Data Explorer pagination: expected row {first} next, displayed {shown}, read {len(rows)} rows"
+                )
+            for row in rows:
+                if len(row) < 2:
+                    raise AssertionError(f"Missing study columns in Data Explorer row {len(studies) + 1}")
+                # Data Explorer displays the abbreviation before the full study name.
+                studies.append((row[1].strip(), row[0].strip()))
+            if last == total:
+                return studies
+            self.go_to_next_page()
